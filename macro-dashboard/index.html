@@ -67,6 +67,13 @@
   .s-good { color: var(--good); } .s-warn { color: var(--warn); } .s-crit { color: var(--crit); }
   h2 { font-size: 15px; margin: 26px 0 10px; color: var(--text-secondary); text-transform: uppercase; letter-spacing: .06em; }
   .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); gap: 12px; }
+  .wide { grid-column: 1 / -1; display: grid; gap: 10px; }
+  .tbl { overflow-x: auto; }
+  .tbl table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; font-size: 13px; }
+  .tbl th, .tbl td { text-align: left; padding: 6px 12px 6px 0; border-bottom: 1px solid var(--border); white-space: nowrap; }
+  .tbl th { color: var(--text-secondary); font-weight: 600; font-size: 12px; }
+  .fu-text { margin: 0; max-width: 90ch; color: var(--text-secondary); }
+  .wide .note { margin: 0; color: var(--text-muted); font-size: 12px; }
   .chart-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
   .chart-title { font-weight: 600; }
   .chart-last { font-variant-numeric: tabular-nums; color: var(--text-secondary); font-size: 12px; white-space: nowrap; }
@@ -120,6 +127,10 @@ const PANELS = [
     { title: "10J Realzins (TIPS)", series: ["DFII10"], fmt: v => v.toFixed(2) + " %", zero: true },
     { title: "Zinskurve 10J–3M (Inversion < 0)", series: ["T10Y3M"], fmt: v => v.toFixed(2) + " pp", zero: true },
     { title: "US-Dollar-Index (breit)", series: ["DTWEXBGS"], fmt: v => v.toFixed(1) },
+  ]},
+  { title: "Fed-Zinserhöhungen & US-Dollar", extra: "fedusd", charts: [
+    { title: "Fed Funds mit Zinserhöhungsphasen", series: ["FEDFUNDS"], fmt: v => v.toFixed(2) + " %", phases: true },
+    { title: "Dollar-Index mit Zinserhöhungsphasen", series: ["DTWEXBGS"], fmt: v => v.toFixed(1), phases: true },
   ]},
   { title: "Kredit & Stress", charts: [
     { title: "High-Yield Credit Spread", series: ["BAMLH0A0HYM2"], fmt: v => v.toFixed(2) + " pp" },
@@ -229,7 +240,7 @@ function buildLayout() {
     return `<div class="card"><div class="chart-head"><span class="chart-title">${c.title}</span>
       <span class="chart-last">${c.series.map(id => c.fmt(last(DATA.series[id])[1] / (c.div || 1))).join(" · ")}</span></div>
       ${legend}<div class="plot" id="plot-${pi}-${ci}"></div></div>`;
-  }).join("") + `</div>`).join("");
+  }).join("") + (p.extra ? `<div class="card wide" id="${p.extra}"></div>` : "") + `</div>`).join("");
 }
 
 const SVGNS = "http://www.w3.org/2000/svg";
@@ -300,6 +311,11 @@ function drawChart(host, c, from) {
   recessions.forEach(([a, b]) => {
     const ra = Math.max(T(a), x0), rb = Math.min(T(b), x1);
     if (rb > ra) el("rect", { x: X(ra), y: m.t, width: Math.max(X(rb) - X(ra), 1), height: ih, style: "fill:var(--rec)" }, svg);
+  });
+
+  if (c.phases && fedUsd) fedUsd.cycles.forEach(cy => {
+    const pa = Math.max(T(cy.s + "-01"), x0), pb = Math.min(T(cy.e + "-01"), x1);
+    if (pb > pa) el("rect", { x: X(pa), y: m.t, width: Math.max(X(pb) - X(pa), 1), height: ih, style: "fill:var(--series-4);opacity:.2" }, svg);
   });
 
   const yt = log
@@ -493,6 +509,69 @@ function renderFazit() {
     <p class="note">Regelbasierte Einordnung aus den Daten dieser Seite. Sie ändert sich mit den Daten, ist keine Prognose und keine Anlageberatung.</p>`;
 }
 
+
+// ---- Fed-Zinserhöhungen und US-Dollar ----
+let fedUsd = null;
+const miOf = k => +k.slice(0, 4) * 12 + (+k.slice(5, 7)) - 1;
+const keyOf = i => `${Math.floor(i / 12)}-${String(i % 12 + 1).padStart(2, "0")}`;
+
+function analyseFedUsd() {
+  const fed = {}, usd = {};
+  DATA.series.FEDFUNDS.points.forEach(([d, v]) => { fed[d.slice(0, 7)] = v; });
+  DATA.series.DTWEXBGS.points.forEach(([d, v]) => { usd[d.slice(0, 7)] = v; });   // letzter Wert je Monat
+  const ks = Object.keys(fed).sort();
+  const hikes = ks.filter((k, i) => i && fed[k] - fed[ks[i - 1]] >= 0.1);          // Monate mit steigendem Leitzins
+  const groups = [];
+  hikes.forEach(k => { const g = groups[groups.length - 1]; if (g && miOf(k) - miOf(g[1]) <= 14) g[1] = k; else groups.push([k, k]); });
+  const pct = (a, b) => (a && b ? (b / a - 1) * 100 : null);
+  const cycles = groups.map(([a, b]) => ({ s: keyOf(miOf(a) - 1), e: b })).filter(c => c.s !== ks[0] && fed[c.e] - fed[c.s] >= 0.75).map(c => ({
+    ...c, f0: fed[c.s], f1: fed[c.e],
+    during: pct(usd[c.s], usd[c.e]),
+    before: pct(usd[keyOf(miOf(c.s) - 6)], usd[c.s]),
+    after: pct(usd[c.e], usd[keyOf(miOf(c.e) + 6)]),
+  }));
+  // Korrelation der 12-Monats-Veränderungen (Fed Funds in pp, Dollar in %) bei verschiedenen Versätzen
+  const corr = (x, y) => { const n = x.length, mx = x.reduce((a, b) => a + b) / n, my = y.reduce((a, b) => a + b) / n;
+    let sxy = 0, sxx = 0, syy = 0; x.forEach((a, i) => { sxy += (a - mx) * (y[i] - my); sxx += (a - mx) ** 2; syy += (y[i] - my) ** 2; });
+    return sxy / Math.sqrt(sxx * syy); };
+  const lags = [];
+  for (let L = -12; L <= 12; L++) {
+    const xs = [], ys = [];
+    ks.forEach(k => {
+      const i = miOf(k), a = keyOf(i - 12), b = keyOf(i + L), c = keyOf(i + L - 12);
+      if (a in fed && b in usd && c in usd) { xs.push(fed[k] - fed[a]); ys.push(pct(usd[c], usd[b])); }
+    });
+    if (xs.length > 60) lags.push({ L, r: corr(xs, ys), n: xs.length });
+  }
+  const r0 = lags.find(l => l.L === 0);
+  const best = lags.reduce((a, b) => Math.abs(b.r) > Math.abs(a.r) ? b : a);
+  return { cycles, r0, best, firstUsd: DATA.series.DTWEXBGS.points[0][0].slice(0, 7) };
+}
+
+function renderFedUsd() {
+  const box = document.getElementById("fedusd"); if (!box || !fedUsd) return;
+  const { cycles, r0, best } = fedUsd;
+  const mon = k => new Date(k + "-01T00:00:00Z").toLocaleDateString("de-DE", { month: "short", year: "numeric", timeZone: "UTC" });
+  const p = v => v == null ? "–" : `${v >= 0 ? "+" : "−"}${num(Math.abs(v))} %`;
+  const cls = v => v == null ? "" : v >= 0 ? "pos" : "neg";
+  const strength = r => { const a = Math.abs(r); return a < 0.2 ? "praktisch kein" : a < 0.4 ? "nur ein schwacher" : a < 0.6 ? "ein mäßiger" : "ein deutlicher"; };
+  const withUsd = cycles.filter(c => c.during != null);
+  const beforeUp = withUsd.filter(c => c.before > 0).length;
+  const lead = best.L < 0 ? `wenn der Dollar ${-best.L} Monate vor der Zinsänderung gemessen wird (der Dollar läuft den Zinsen also eher voraus)`
+    : best.L > 0 ? `wenn der Dollar ${best.L} Monate nach der Zinsänderung gemessen wird` : "ohne zeitlichen Versatz";
+  box.innerHTML = `
+    <div class="chart-head"><span class="chart-title">Zusammenhang: Zinserhöhungszyklen der Fed und Dollar-Index</span></div>
+    <div class="tbl"><table>
+      <thead><tr><th>Zinserhöhungszyklus</th><th>Fed Funds</th><th>Dollar im Zyklus</th><th>Dollar 6 Mon. davor</th><th>Dollar 6 Mon. danach</th></tr></thead>
+      <tbody>${cycles.map(c => `<tr><td>${mon(c.s)} – ${mon(c.e)}</td><td>${num(c.f0, 2)} → ${num(c.f1, 2)} % (${sgn(c.f1 - c.f0, 2)} pp)</td>
+        <td class="${cls(c.during)}">${p(c.during)}</td><td class="${cls(c.before)}">${p(c.before)}</td><td class="${cls(c.after)}">${p(c.after)}</td></tr>`).join("")}</tbody>
+    </table></div>
+    <p class="fu-text"><b>Einordnung:</b> ${withUsd.length ? `In ${beforeUp} von ${withUsd.length} Zyklen mit Dollar-Daten stieg der Dollar in den 6 Monaten vor dem ersten Zinsschritt. ` : ""}
+    Die Veränderung während des Zyklus fiel unterschiedlich aus: ${withUsd.map(c => `${mon(c.s)}–${mon(c.e)} ${p(c.during)}`).join(", ")}.
+    Bei den 12-Monats-Veränderungen besteht gleichzeitig ${strength(r0.r)} Zusammenhang (r = ${num(r0.r, 2)}); der höchste Wert (r = ${num(best.r, 2)}) ergibt sich, ${lead}.</p>
+    <p class="note">Beschreibend, keine Kausalität: Wenige Zyklen (Dollar-Index breit ab ${fedUsd.firstUsd.slice(0, 4)}), und der Dollar reagiert auch auf Zinsen anderer Zentralbanken, Risikostimmung und Erwartungen. Gelb hinterlegt = Zinserhöhungsphasen der Fed (Leitzins steigt).</p>`;
+}
+
 const stamp = (msg, err) => {
   const el = document.getElementById("updated");
   el.className = "sub" + (err ? " err" : "");
@@ -512,7 +591,7 @@ async function loadData(manual) {
     } catch (e) { /* Liquiditätsdaten optional */ }
     const changed = !DATA || d.updated !== DATA.updated;
     DATA = d;
-    if (changed || !manual) { computeRecessions(); renderSignals(); renderFazit(); buildLayout(); drawCharts(); }
+    if (changed || !manual) { computeRecessions(); fedUsd = analyseFedUsd(); renderSignals(); renderFazit(); buildLayout(); renderFedUsd(); drawCharts(); }
     stamp("Datenstand: " + new Date(d.updated).toLocaleString("de-DE") + " · Quelle FRED" +
       (manual ? (changed ? " · aktualisiert" : " · bereits aktuell") : ""));
   } catch (e) {
