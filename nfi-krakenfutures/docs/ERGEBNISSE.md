@@ -1191,3 +1191,16 @@ Basis N65 (Signal 65 aus, 5 Slots): Summe 3592 %, max. DD 10,9 %. Gewinn % / max
   Summe 4472 (+24 %), max. DD 13,8 (+26 %); Gewinn je max. DD 324 gegen 329 -> kein Effizienzgewinn, nur mehr Risiko je Trade.
 - 7 Slots: w3 1249/4,7 (1795/6,5): weniger Gewinn, weniger DD, Verhaeltnis 266 gegen 276 (h1/h2 nicht mehr gerechnet).
 Fazit: Die Slotzahl skaliert Gewinn und Risiko etwa gleich; gerade fuer das kleine Konto (grosse Einsaetze pro Trade) kein Gewinn. Bei 5 Slots bleiben.
+
+## NFI-Ueberpruefung 02.12.2026: Live gegen Backtest (v18.0.241 + V23, 10.11.-03.12.)
+Testumgebung am 02.12. neu aufgebaut (Daten frisch ab 08/2024 bzw. 08/2026 geladen). NFI upstream ist inzwischen v18.0.361 (189 Commits seit v18.0.241, fast alle
+"add protection" je Signal, darunter Signal 143 und Signal 65).
+Live-Bot (NFI_KF_V23M, v18.0.241, 86 Coins, 5 Slots) laeuft gesund (Herzschlag, keine Fehler), 21 Trades seit Start, nichts offen, geschlossene Summe +101,75 USD;
+seit 13.11. drei Trades, alle im Plus. Signal 65 war zum Zeitpunkt noch nicht abgeschaltet (Compose: --strategy NFI_KF_V23M).
+Backtest 10.11.-03.12. (NFI_KF_V23_Grind3 auf v18.0.241, frische Daten): genau dieselben drei Trades wie live, auf die Minute gleich im Einstieg und im Hebel:
+- ICP 142, 21.11. 03:35, 4x: Backtest +2,4 % (Ausstieg 08:00), live +4,9 % (Ausstieg 03:37, Spitze innerhalb der 5m-Kerze)
+- UNI 141, 20.11. 15:25, 3x: Backtest +18,7 % (roi 13:35), live +17,7 %
+- XMR 144, 27.11. 16:25, 4x: Backtest +1,3 %, live +0,5 %
+Die am 18.11. gezeigten 14.11.-Trades (XMR 142, UNI 104, TAO, PENGU) tauchen mit den frischen Daten NICHT mehr auf; sie stammten aus der alten, nachgeladenen Testumgebung
+(unvollstaendige Historie, siehe Fallstrick oben) und sind ein Testartefakt, keine Luecke im Live-Bot. Fazit: Backtest bildet den Live-Bot ueber 3 Wochen trade-genau ab;
+einzige Abweichung sind Ausstiege, die live innerhalb der 5m-Kerze (Spitzen) frueher greifen.
