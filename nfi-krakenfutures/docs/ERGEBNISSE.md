@@ -1224,3 +1224,20 @@ der Unterschied stammt aus den neuen Signal-Schutzfiltern, nicht aus 173. h1/h2/
 Live-Abgleich (v18.0.241 + V23M, 86 Coins, 5 Slots): Backtest 10.11.-03.12. liefert dieselben 3 Trades wie live (ICP 142, UNI 141, XMR 144, Einstieg auf die Minute gleich); die am 18.11. gezeigten
 14.11.-Trades waren ein Artefakt der alten Test-Daten. Live-Bot gesund, 21 Trades, nichts offen, +101,75 USD geschlossen.
 Entscheidung: NFI bleibt auf v18.0.241; nur Signal 65 abschalten (deploy/nfi_v23m65_update.py), v361 nicht einspielen. Nachpruefung bei der naechsten NFI-Version.
+
+## Versionen kombinieren: v18.0.241 + v18.0.361 (03.12.2026)
+Ursache der Unterschiede (Festeinsatz-Vergleich, w3): gleiche Trades, aber v361 setzt die Top-Coin-Signale (141-145) mit 75 % des Einsatzes (upstream: `system_v4_stake_multiplier`
+1.0 -> 0.75; einzige abweichende Einsatzkonstante). Festeinsatz 800 USD/Trade w3: v241 149 Trades +14630 USD, DD 407 USD (2,27 %); v361 163 Trades +11674 USD, DD 305 USD (1,85 %).
+Kombinationen (aufgezinst, Gewinn % / max. DD %), alle mit Signal 65 aus:
+| Fenster | v241 (live) | v361 (Einsatz 0,75) | S1 = v361, Einsatz 1,0 | S1X = v361, Einsatz 1,0, Signal 173 aus |
+|---|---|---|---|---|
+| Aug-Dez 2026 | 75,2 / 19,79 | 90,8 / 14,96 | 172,7 / 8,04 | 101,4 / 5,91 |
+| h1 | 1017,5 / 10,75 | 707,9 / 8,13 | 1295,2 / 10,75 | 1203,1 / 10,75 |
+| h2 | 267,3 / 10,34 | 227,7 / 13,86 | 328,3 / 17,34 | 256,9 / 9,92 |
+| w3 | 1794,6 / 6,51 | 1311,8 / 4,90 | 2147,7 / 6,36 | 1640,8 / 6,51 |
+| val | 61,1 / 6,41 | 59,6 / 6,53 | **4,3 / 43,33** | 56,6 / 6,40 |
+| w4a | 245,2 / 6,19 | 210,9 / 4,62 | 289,6 / 6,18 | 219,9 / 6,19 |
+S1 (mit Signal 173) hat in val einen Tail-Ausreisser: Scalp-Signal 173 kaufte WLD am 24.05.2025 mit 4x und 4146 USD Einsatz, 20 Tage offen, Stop-Loss -65,9 % = -5076 USD -> nicht verwendbar.
+S1X gegen v241 (Gewinnverhaeltnis): val 0,93 | w3 0,91 | h1 1,18 | h2 0,96 | Aug-Dez 1,35 | w4a 0,90; Drawdown gleich oder niedriger (Aug-Dez 5,9 statt 19,8). Schlechteste Trades S1X:
+JASMY 145 Stop -46,8 % (w3, auch in v241), FET 142 -49,0 % (h1, auch in v241), kein neuer Tail. Fazit: Ohne 173 kein klarer Vorteil (Mittel ~1,04, mehrheitlich leicht unter v241), Vorteil nur im juengsten Zeitraum.
+Empfehlung: bei v18.0.241 bleiben und Signal 65 abschalten (deploy/nfi_v23m65_update.py). Option v361-S1X (Klasse NFI_KF_V23M65S1X in den Varianten) nur bei Bedarf; neu pruefen bei der naechsten NFI-Version.
