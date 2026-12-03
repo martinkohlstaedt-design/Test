@@ -1241,3 +1241,8 @@ S1 (mit Signal 173) hat in val einen Tail-Ausreisser: Scalp-Signal 173 kaufte WL
 S1X gegen v241 (Gewinnverhaeltnis): val 0,93 | w3 0,91 | h1 1,18 | h2 0,96 | Aug-Dez 1,35 | w4a 0,90; Drawdown gleich oder niedriger (Aug-Dez 5,9 statt 19,8). Schlechteste Trades S1X:
 JASMY 145 Stop -46,8 % (w3, auch in v241), FET 142 -49,0 % (h1, auch in v241), kein neuer Tail. Fazit: Ohne 173 kein klarer Vorteil (Mittel ~1,04, mehrheitlich leicht unter v241), Vorteil nur im juengsten Zeitraum.
 Empfehlung: bei v18.0.241 bleiben und Signal 65 abschalten (deploy/nfi_v23m65_update.py). Option v361-S1X (Klasse NFI_KF_V23M65S1X in den Varianten) nur bei Bedarf; neu pruefen bei der naechsten NFI-Version.
+
+## Top-Coin-Liste fuer unsere 86 Coins (Pruefung 03.12.2026) - war schon umgesetzt
+NFI erlaubt die starken Signale 141-145 nur fuer 54 feste Coins. Unsere Varianten (NFI_KF_V13 ff., Basis `_V4_BASE`, `_KF_TOP_EXTRA_LIQUID`, `_KF_TOP_EXTRA_THIN`, Tranche-Listen) haben die Top-Coin-Liste
+schon frueher auf fast alle unsere Coins erweitert (Memes PEPE/SHIB/PENGU/TRUMP/PUMP dabei, aber ohne 3x-Hebel-Sonderfall). Test NFI_N65_TC31 (31 weitere Coins): h1 identisch zur Basis (101 Trades, 1017,51 / 10,75)
+-> keine Wirkung, weil bereits enthalten. Idee verworfen, kein Handlungsbedarf. (Die Erweiterung um neue Kraken-Coins ausserhalb der 86 hatte am 19.11. nur 3 Trades gebracht.)
