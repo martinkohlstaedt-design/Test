@@ -1204,3 +1204,23 @@ Backtest 10.11.-03.12. (NFI_KF_V23_Grind3 auf v18.0.241, frische Daten): genau d
 Die am 18.11. gezeigten 14.11.-Trades (XMR 142, UNI 104, TAO, PENGU) tauchen mit den frischen Daten NICHT mehr auf; sie stammten aus der alten, nachgeladenen Testumgebung
 (unvollstaendige Historie, siehe Fallstrick oben) und sind ein Testartefakt, keine Luecke im Live-Bot. Fazit: Backtest bildet den Live-Bot ueber 3 Wochen trade-genau ab;
 einzige Abweichung sind Ausstiege, die live innerhalb der 5m-Kerze (Spitzen) frueher greifen.
+
+## NFI v18.0.361 gegen v18.0.241, 6 Fenster (02./03.12.2026) - Live-Version bleibt
+Upstream hat seit v18.0.241 (11.11.) 189 Commits (fast alle "add protection" je Signal, neu u. a. Scalp-Signal 173). Test: NFI_N65 (Signal 65 aus, V23-Anpassungen) auf beiden Versionen,
+neue Testumgebung (Daten ab 08/2024), 86 Coins, 5 Slots. Die v241-Werte stimmen auf die Nachkommastelle mit der alten Umgebung ueberein (h2 267,32/10,34; w3 1794,58/6,51; w4a 245,17/6,19).
+Gewinn % aufgezinst / max. DD % (Trades):
+| Fenster | v18.0.241 | v18.0.361 |
+|---|---|---|
+| 01.08.-03.12.2026 | 75,2 / 19,79 (51) | 90,8 / 14,96 (91) |
+| h1 (09/2025-03/2026) | 1017,5 / 10,75 (101) | 707,9 / 8,13 (106) |
+| h2 (03-10/2026) | 267,3 / 10,34 (74) | 227,7 / 13,86 (108) |
+| w3 (10/2024-04/2025) | 1794,6 / 6,51 (148) | 1311,8 / 4,90 (163) |
+| val (04-10/2025) | 61,1 / 6,41 (43) | 59,6 / 6,53 (66) |
+| w4a (09/2024-01/2025) | 245,2 / 6,19 (70) | 210,9 / 4,62 (81) |
+Gewinn je Trade ohne Aufzinsung (Summe der Trade-Margen-%): v361 hoeher in allen drei gemessenen Fenstern (Aug-Dez 346->434, h1 1079->1138, h2 616->714); schlechtester Trade nie schlechter.
+Aufgezinst ist v361 in 4 von 6 Fenstern schwaecher, hat aber in 4 von 6 weniger DD; Gewinn je DD insgesamt etwa gleich. Neues Signal 173: 17 Trades in w3, Mittel 4,1 %, 18 h.
+Hypothese "173 verdraengt starke Signale" geprueft (NFI_N65_X173, Signal 65+173 aus, v361): w3 1097 / 4,99 (147 Trades), also noch schwaecher als v361 mit 173 (1312 / 4,90) -> Hypothese nicht bestaetigt;
+der Unterschied stammt aus den neuen Signal-Schutzfiltern, nicht aus 173. h1/h2/Aug-Dez fuer X173 nicht mehr gerechnet.
+Live-Abgleich (v18.0.241 + V23M, 86 Coins, 5 Slots): Backtest 10.11.-03.12. liefert dieselben 3 Trades wie live (ICP 142, UNI 141, XMR 144, Einstieg auf die Minute gleich); die am 18.11. gezeigten
+14.11.-Trades waren ein Artefakt der alten Test-Daten. Live-Bot gesund, 21 Trades, nichts offen, +101,75 USD geschlossen.
+Entscheidung: NFI bleibt auf v18.0.241; nur Signal 65 abschalten (deploy/nfi_v23m65_update.py), v361 nicht einspielen. Nachpruefung bei der naechsten NFI-Version.
