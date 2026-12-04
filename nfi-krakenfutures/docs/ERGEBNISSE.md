@@ -1246,3 +1246,12 @@ Empfehlung: bei v18.0.241 bleiben und Signal 65 abschalten (deploy/nfi_v23m65_up
 NFI erlaubt die starken Signale 141-145 nur fuer 54 feste Coins. Unsere Varianten (NFI_KF_V13 ff., Basis `_V4_BASE`, `_KF_TOP_EXTRA_LIQUID`, `_KF_TOP_EXTRA_THIN`, Tranche-Listen) haben die Top-Coin-Liste
 schon frueher auf fast alle unsere Coins erweitert (Memes PEPE/SHIB/PENGU/TRUMP/PUMP dabei, aber ohne 3x-Hebel-Sonderfall). Test NFI_N65_TC31 (31 weitere Coins): h1 identisch zur Basis (101 Trades, 1017,51 / 10,75)
 -> keine Wirkung, weil bereits enthalten. Idee verworfen, kein Handlungsbedarf. (Die Erweiterung um neue Kraken-Coins ausserhalb der 86 hatte am 19.11. nur 3 Trades gebracht.)
+
+## Letzte Live-Trades gegen neue NFI-Version (04.12.2026)
+Live (v18.0.241 + V23M, seit 13.11.): UNI 141 (20.11.), ICP 142 (21.11.), XMR 144 (27.11.), Fuenfer-Cluster 145 am 03.12. 12:11 (ARB, CRV, LDO, SUI, TIA), ALGO 141 (03.12.), APE 145 (04.12. 08:26, offen, derisk_level_2 -11,6 %), ALGO 144 (04.12. 19:03, offen).
+Backtest 28.10.-04.12. (frische Kerzen), Version gegen Live: alle vier Varianten (v241 live-Setup, v241 ohne Signal 65, v361 ohne 65, v361 ohne 65+173 mit Einsatz 1,0) machen ALLE diese Trades
+mit identischer Einstiegsminute und Hebel; auch APE und ALGO 144 waeren mit der neuesten Version passiert. Unterschiede nur vor dem 13.11. (aelteres Live-Setup) und durch die neue Version:
+v361 faengt zusaetzlich vier kleine Scalp-Trades (173: PEPE 01.11. +2,5 %, QNT 02.11. +1,2 %, INJ 06.11. +0,5 %, PEPE 11.11. +3,4 %); danach keine weiteren 173-Trades.
+Summe 28.10.-04.12. (Gewinn % / DD %, Trades): v241 live-Setup 21,9 / 19,76 (22); v241 ohne 65 20,7 / 19,75 (21); v361 ohne 65 12,4 / 14,91 (23); v361-S1X 12,4 / 19,75 (19).
+Auffaellig: Der Cluster vom 03.12. endete live nach ca. 6 Minuten mit +3 bis +5 % (exit_long_tc_u_1, Kursspitze), im 5m-Backtest erst spaeter mit +17 bis +19 % (roi / tc_d) -> Live nimmt Spitzen frueher mit, der 5m-Backtest sieht sie nicht.
+APE 145: live -11,6 % (derisk_level_2), im Backtest Ende-Bewertung -27,7 % (force_exit); beide Seiten sehen denselben Einstieg.
