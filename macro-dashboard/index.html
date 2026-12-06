@@ -602,6 +602,7 @@ const GLI_CYCLE_MONTHS = 65, GLI_TROUGH = "2022-12", GLI_AMPL = 35;
 // Bausteine: group "cb" = Zentralbanken, "private" = Privatsektor (Geldmenge, Bankeinlagen, Kredite). Niveaus (lvl) werden zu YoY umgerechnet.
 const GLI_PARTS = [
   { id: "LIQ_YOY", label: "Zentralbank-Liquidität (Fed netto + EZB + BoJ)", group: "cb" },
+  { id: "CB_OTHER_USD", label: "Weitere Zentralbanken (BoC, SNB; Bilanzsummen in USD)", group: "cb", lvl: true },
   { id: "GLOBALM2_YOY", label: "Global M2 ohne China (US, EZ, JP, UK)", group: "private" },
   { id: "US_DEPOSITS", label: "US-Bankeinlagen", group: "private", lvl: true },
   { id: "US_CREDIT", label: "US-Bankkredite", group: "private", lvl: true },
@@ -686,7 +687,7 @@ function renderGli() {
           <li><b>Passt der Sinus zu den Daten?</b> Korrelation Proxy zu Sinus r = ${num(gli.rSine, 2)} (${strength(gli.rSine)} Gleichlauf). ${Math.abs(gli.rSine) < 0.3 ? "Der 65-Monats-Rhythmus ist im Proxy nicht klar erkennbar." : "Der Rhythmus ist im Proxy teilweise erkennbar, aber nicht streng."}</li>
           <li><b>Vorlauf zur Zinskurve 10J–2J:</b> Höchste Korrelation bei ${gli.bestLag.L} Monaten Vorlauf (r = ${num(gli.bestLag.r, 2)}); bei 9 Monaten r = ${num(l9.r, 2)}. ${gli.bestLag.L < 9 ? "Der im Artikel genannte Vorlauf von 9 Monaten zeigt sich im Proxy nicht als Maximum." : ""}</li>
         </ul>
-        <p class="note">Näherung, keine Replikation: Howells GLI umfasst rund 80 Länder inkl. China und Schattenbanken; hier nur Zentralbanken (Fed, EZB, BoJ), G4-M2, US-Bankbilanzen und Euroraum-Kredite. Gewichte (25 % / 75 %) sind eine Annahme. Der Zyklus-Sinus ist eine rechnerische Fortschreibung aus dem Artikel mit frei gewählter Amplitude, keine Prognose und keine Anlageberatung.</p>
+        <p class="note">Näherung, keine Replikation: Howells GLI umfasst rund 80 Länder inkl. China und Schattenbanken; hier nur Zentralbanken (Fed, EZB, BoJ, BoC, SNB; BoE und PBoC fehlen mangels freier Daten), G4-M2, US-Bankbilanzen und Euroraum-Kredite. Gewichte (25 % / 75 %) sind eine Annahme. Der Zyklus-Sinus ist eine rechnerische Fortschreibung aus dem Artikel mit frei gewählter Amplitude, keine Prognose und keine Anlageberatung.</p>
       </div>
     </div>`;
 }
