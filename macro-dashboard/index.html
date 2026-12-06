@@ -599,14 +599,36 @@ function renderFedUsd() {
 let gli = null;
 const GLI_CYCLE_MONTHS = 65, GLI_TROUGH = "2022-12", GLI_AMPL = 35;
 
+// Bausteine: group "cb" = Zentralbanken, "private" = Privatsektor (Geldmenge, Bankeinlagen, Kredite). Niveaus (lvl) werden zu YoY umgerechnet.
+const GLI_PARTS = [
+  { id: "LIQ_YOY", label: "Zentralbank-Liquidität (Fed netto + EZB + BoJ)", group: "cb" },
+  { id: "GLOBALM2_YOY", label: "Global M2 ohne China (US, EZ, JP, UK)", group: "private" },
+  { id: "US_DEPOSITS", label: "US-Bankeinlagen", group: "private", lvl: true },
+  { id: "US_CREDIT", label: "US-Bankkredite", group: "private", lvl: true },
+  { id: "EZ_LOANS", label: "Euroraum: Kredite an den Privatsektor", group: "private", lvl: true },
+];
+const GLI_W_CB = 0.25;   // Gewicht Zentralbanken; Rest Privatsektor (Howell: Privatsektor dominiert den GLI)
+
 function buildGli() {
   const monthlyLast = id => { const o = {}; (DATA.series[id] || { points: [] }).points.forEach(([d, v]) => { o[d.slice(0, 7)] = v; }); return o; };
-  const liq = monthlyLast("LIQ_YOY"), m2 = monthlyLast("GLOBALM2_YOY"), curve = monthlyLast("T10Y2Y");
-  const ks = Object.keys(liq).filter(k => k in m2).sort();
+  const parts = GLI_PARTS.map(p => {
+    const m = monthlyLast(p.id);
+    if (p.lvl) { const y = {}; Object.keys(m).forEach(k => { const prev = m[keyOf(miOf(k) - 12)]; if (prev) y[k] = (m[k] / prev - 1) * 100; }); return { ...p, yoy: y }; }
+    return { ...p, yoy: m };
+  }).filter(p => Object.keys(p.yoy).length > 60);
+  const curve = monthlyLast("T10Y2Y");
+  if (!parts.length) { gli = null; return; }
+  let ks = Object.keys(parts[0].yoy);
+  parts.forEach(p => { ks = ks.filter(k => k in p.yoy); });
+  ks.sort();
   if (ks.length < 60) { gli = null; return; }
   const rank = vals => vals.map(v => vals.reduce((a, x) => a + (x < v ? 1 : x === v ? 0.5 : 0), 0) / vals.length * 100);
-  const a = rank(ks.map(k => liq[k])), b = rank(ks.map(k => m2[k]));
-  const idx = rank(ks.map((_, i) => (a[i] + b[i]) / 2));
+  parts.forEach(p => { p.rank = rank(ks.map(k => p.yoy[k])); });
+  const cbP = parts.filter(p => p.group === "cb"), prP = parts.filter(p => p.group === "private");
+  const avg = (ps, i) => ps.reduce((s, p) => s + p.rank[i], 0) / ps.length;
+  const wCb = cbP.length && prP.length ? GLI_W_CB : (cbP.length ? 1 : 0);
+  const mixed = ks.map((_, i) => (cbP.length ? wCb * avg(cbP, i) : 0) + (prP.length ? (1 - wCb) * avg(prP, i) : 0));
+  const idx = rank(mixed);
   const t0 = miOf(GLI_TROUGH), cyc = i => 50 - GLI_AMPL * Math.cos(2 * Math.PI * (i - t0) / GLI_CYCLE_MONTHS);
   const first = miOf(ks[0]), lastI = miOf(ks[ks.length - 1]), endI = miOf("2029-06");
   const cycPts = []; for (let i = first; i <= endI; i++) cycPts.push([keyOf(i) + "-01", +cyc(i).toFixed(2)]);
@@ -621,12 +643,12 @@ function buildGli() {
     ks.forEach((k, i) => { const kk = keyOf(miOf(k) + L); if (kk in curve) { xs.push(idx[i]); ys.push(curve[kk]); } });
     return { L, r: corr(xs, ys), n: xs.length }; });
   const bestLag = lags.reduce((p, q) => q.r > p.r ? q : p);
-  // Position im Zyklus (Tief bei t0 + n*65, Hoch bei t0 + (n+0.5)*65)
   const nNow = Math.floor((lastI - t0) / GLI_CYCLE_MONTHS), peak = n => Math.round(t0 + (n + 0.5) * GLI_CYCLE_MONTHS), trough = n => Math.round(t0 + n * GLI_CYCLE_MONTHS);
   const nextPeak = [peak(nNow), peak(nNow + 1)].find(p => p > lastI), nextTrough = [trough(nNow + 1), trough(nNow + 2)].find(p => p > lastI);
   const rising = (lastI - t0) % GLI_CYCLE_MONTHS < GLI_CYCLE_MONTHS / 2;
-  gli = { rSine, lags, bestLag, now: idx[idx.length - 1], nowDate: ks[ks.length - 1], rising, nextPeak: keyOf(nextPeak), nextTrough: keyOf(nextTrough),
-          liqNow: liq[ks[ks.length - 1]], m2Now: m2[ks[ks.length - 1]], n: ks.length, first: ks[0],
+  const li = ks.length - 1;
+  gli = { rSine, lags, bestLag, now: idx[li], nowDate: ks[li], rising, nextPeak: keyOf(nextPeak), nextTrough: keyOf(nextTrough),
+          parts: parts.map(p => ({ label: p.label, group: p.group, yoy: p.yoy[ks[li]], rank: p.rank[li] })), n: ks.length, first: ks[0],
           marks: [{ d: GLI_TROUGH, label: "Tief 12/22" }, { d: keyOf(peak(0)), label: "Hoch ~9/25" }, { d: keyOf(trough(1)), label: "Tief ~5/28" }] };
 }
 
@@ -653,14 +675,18 @@ function renderGli() {
       </div>
       <div>
         <h3>Unser Proxy aus öffentlichen Daten</h3>
-        <p class="fu-text">Mittel der Perzentil-Ränge (${mon(gli.first)} bis ${mon(gli.nowDate)}) von <b>Zentralbank-Liquidität</b> (Fed netto + EZB + BoJ, YoY: ${sgn(gli.liqNow)} %) und <b>Global M2 ohne China</b> (YoY: ${sgn(gli.m2Now)} %), anschließend erneut auf 0–100 normiert.</p>
+        <p class="fu-text">Jeder Baustein wird als Veränderung zum Vorjahr in einen Perzentil-Rang (0–100) über ${mon(gli.first)} bis ${mon(gli.nowDate)} umgerechnet. Der Index mischt Zentralbanken (${num(GLI_W_CB * 100, 0)} %) und Privatsektor (${num((1 - GLI_W_CB) * 100, 0)} %) und wird erneut auf 0–100 normiert.</p>
+        <div class="tbl"><table>
+          <thead><tr><th>Baustein</th><th>Gruppe</th><th>YoY</th><th>Rang (0–100)</th></tr></thead>
+          <tbody>${gli.parts.map(p => `<tr><td>${p.label}</td><td>${p.group === "cb" ? "Zentralbank" : "Privatsektor"}</td><td>${sgn(p.yoy)} %</td><td>${num(p.rank, 0)}</td></tr>`).join("")}</tbody>
+        </table></div>
         <ul class="bul">
           <li><b>Aktuell (${mon(gli.nowDate)}):</b> ${num(gli.now, 0)} von 100, ${lvl}.</li>
           <li><b>Zyklus laut Artikel:</b> Wir befinden uns in der <b>${gli.rising ? "Aufwärts" : "Abwärts"}phase</b>; nächstes Hoch ${mon(gli.nextPeak)}, nächstes Tief ${mon(gli.nextTrough)} (rechnerisch, gestrichelt).</li>
-          <li><b>Passt der Sinus zu den Daten?</b> Korrelation Proxy zu Sinus r = ${num(gli.rSine, 2)} (${strength(gli.rSine)} Gleichlauf). Der 65-Monats-Rhythmus ist im Proxy nicht klar erkennbar; er wird hier vor allem von den Krisenspitzen 2008/09 und 2020/21 geprägt.</li>
+          <li><b>Passt der Sinus zu den Daten?</b> Korrelation Proxy zu Sinus r = ${num(gli.rSine, 2)} (${strength(gli.rSine)} Gleichlauf). ${Math.abs(gli.rSine) < 0.3 ? "Der 65-Monats-Rhythmus ist im Proxy nicht klar erkennbar." : "Der Rhythmus ist im Proxy teilweise erkennbar, aber nicht streng."}</li>
           <li><b>Vorlauf zur Zinskurve 10J–2J:</b> Höchste Korrelation bei ${gli.bestLag.L} Monaten Vorlauf (r = ${num(gli.bestLag.r, 2)}); bei 9 Monaten r = ${num(l9.r, 2)}. ${gli.bestLag.L < 9 ? "Der im Artikel genannte Vorlauf von 9 Monaten zeigt sich im Proxy nicht als Maximum." : ""}</li>
         </ul>
-        <p class="note">Näherung, keine Replikation: Die Spitzen des Proxys hängen an der Zusammensetzung (hier nur Zentralbanken und G4-M2). Der Zyklus-Sinus ist eine rechnerische Fortschreibung aus dem Artikel mit frei gewählter Amplitude, keine Prognose und keine Anlageberatung.</p>
+        <p class="note">Näherung, keine Replikation: Howells GLI umfasst rund 80 Länder inkl. China und Schattenbanken; hier nur Zentralbanken (Fed, EZB, BoJ), G4-M2, US-Bankbilanzen und Euroraum-Kredite. Gewichte (25 % / 75 %) sind eine Annahme. Der Zyklus-Sinus ist eine rechnerische Fortschreibung aus dem Artikel mit frei gewählter Amplitude, keine Prognose und keine Anlageberatung.</p>
       </div>
     </div>`;
 }
@@ -682,6 +708,10 @@ async function loadData(manual) {
       const lr = await fetch("data/liq.json?ts=" + Date.now(), { cache: "no-store" });
       if (lr.ok) { const l = await lr.json(); Object.assign(d.series, l.series); d.liqUpdated = l.updated; }
     } catch (e) { /* Liquiditätsdaten optional */ }
+    try {
+      const gr = await fetch("data/gli.json?ts=" + Date.now(), { cache: "no-store" });
+      if (gr.ok) { const g = await gr.json(); Object.assign(d.series, g.series); }
+    } catch (e) { /* GLI-Bausteine optional */ }
     const changed = !DATA || d.updated !== DATA.updated;
     DATA = d;
     if (changed || !manual) { computeRecessions(); fedUsd = analyseFedUsd(); buildGli(); renderSignals(); renderFazit(); buildLayout(); renderFedUsd(); renderGli(); drawCharts(); }

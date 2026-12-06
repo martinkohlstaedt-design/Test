@@ -142,6 +142,17 @@ def main():
         print(f"::warning::Liquidität nicht aktualisiert, alte Datei bleibt: {e}")
         print(f"FAIL Liquidität: {e}", file=sys.stderr)
 
+    # Bausteine für den Global-Liquidity-Index-Proxy (eigene Datei data/gli.json); bei Ausfall bleibt die alte Datei
+    try:
+        import fetch_gli_inputs
+        gdata = fetch_gli_inputs.build()
+        with open("data/gli.json", "w") as gf:
+            json.dump(gdata, gf, separators=(",", ":"))
+        print("ok   GLI-Bausteine:", ", ".join(gdata["series"]))
+    except Exception as e:
+        print(f"::warning::GLI-Bausteine nicht aktualisiert, alte Datei bleibt: {e}")
+        print(f"FAIL GLI-Bausteine: {e}", file=sys.stderr)
+
     # Bei Teilausfällen die letzten bekannten Reihen behalten (statt sie zu verlieren), markiert als veraltet.
     try:
         prev = json.load(open("data/us.json"))["series"]
