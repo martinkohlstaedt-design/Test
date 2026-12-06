@@ -1255,3 +1255,24 @@ v361 faengt zusaetzlich vier kleine Scalp-Trades (173: PEPE 01.11. +2,5 %, QNT 0
 Summe 28.10.-04.12. (Gewinn % / DD %, Trades): v241 live-Setup 21,9 / 19,76 (22); v241 ohne 65 20,7 / 19,75 (21); v361 ohne 65 12,4 / 14,91 (23); v361-S1X 12,4 / 19,75 (19).
 Auffaellig: Der Cluster vom 03.12. endete live nach ca. 6 Minuten mit +3 bis +5 % (exit_long_tc_u_1, Kursspitze), im 5m-Backtest erst spaeter mit +17 bis +19 % (roi / tc_d) -> Live nimmt Spitzen frueher mit, der 5m-Backtest sieht sie nicht.
 APE 145: live -11,6 % (derisk_level_2), im Backtest Ende-Bewertung -27,7 % (force_exit); beide Seiten sehen denselben Einstieg.
+
+## Runde N6 (06.12.2026): Signal 145 entschärfen
+
+Anlass: Live-Verluste APE 145 (−51 USD) und XMR 144 (−24 USD) am 04./05.12. im BTC-Absturz (BTC 73,9k → 44,9k).
+Live-Orders: Derisk-Stufen haben APE von 6458 auf 881 Coins reduziert, bevor der Kurs bis −32 % fiel; ohne Derisk wäre der Verlust größer gewesen.
+
+**Statistik 145 (101 Trades, 7 Fenster, v18.0.241 + Signal 65 aus):** Summe +14,0k USD, aber 7 Einzel-Einstiege bei −22 bis −49 % (zusammen −7,4k USD).
+**BTC-Crash-Filter für 145 (b72, b24, EMA200, Drawdown 30 d) bringt nichts:** blockiert mehr Gewinner als Verlierer (z. B. BTC 72 h < −10 %: 17 Trades, 3 Verlierer −2,3k, 14 Gewinner +3,4k).
+
+**Varianten (aufgezinst, v18.0.241, 86 Pairs), Gewinn gegen NFI_N65 / Drawdown:**
+
+| Fenster | 145 aus | halber Einsatz (H145) | Viertel (Q145) | Basis-Drawdown |
+|---|---|---|---|---|
+| h1 | −18 % / 10,6 % | −10 % / 10,7 % | −15 % / 10,7 % | 10,75 % |
+| w3 | −8 % / 6,6 % | −8 % / 6,2 % | −14 % / 6,1 % | 6,51 % |
+| h2 | −7 % / 0 % | −2,5 % / 4,8 % | −5 % / 2,4 % | 10,34 % |
+| rec | −22 % / 5,9 % | −12 % / 4,2 % | −17 % / 5,9 % | 7,13 % |
+| val | −29 % / 6,4 % | −15 % / 6,4 % | offen | 6,41 % |
+
+Fazit: Halber Einsatz für 145 senkt den Drawdown in w3/h2/rec, kostet 2–15 % Gewinn; in Fenstern ohne große 145-Verlierer (h1, val) kostet er nur Gewinn. Risiko-Kompromiss, kein Gratis-Gewinn.
+Paket: `deploy/nfi_v23m65h145_update.py` (Klasse `NFI_KF_V23M65H145` = v23M, Signal 65 aus, 145-Einsatz ×0,5). Live eingespielt am 06.12.2026 12:15 UTC (`docker compose up -d`; `restart` liest geänderte Compose-Datei nicht neu).
