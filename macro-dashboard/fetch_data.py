@@ -36,6 +36,7 @@ SERIES = [
     # Zinsen
     ("FEDFUNDS", "Fed Funds Rate", "rates", "level", "%", 12, False),
     ("DGS2", "2J Treasury-Rendite", "rates", "level", "%", 252, True),
+    ("DGS5", "5J Treasury-Rendite", "rates", "level", "%", 252, True),
     ("DGS10", "10J Treasury-Rendite", "rates", "level", "%", 252, True),
     ("T10Y2Y", "Zinskurve 10J–2J", "rates", "level", "pp", 252, True),
     ("T10Y3M", "Zinskurve 10J–3M", "rates", "level", "pp", 252, True),
