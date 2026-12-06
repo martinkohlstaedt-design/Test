@@ -67,6 +67,15 @@
   .s-good { color: var(--good); } .s-warn { color: var(--warn); } .s-crit { color: var(--crit); }
   h2 { font-size: 15px; margin: 26px 0 10px; color: var(--text-secondary); text-transform: uppercase; letter-spacing: .06em; }
   .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); gap: 12px; }
+  .gli-ctl { display: grid; gap: 8px; margin: 8px 0; }
+  .presets { display: flex; flex-wrap: wrap; gap: 6px; }
+  .presets button { background: var(--surface-1); color: var(--text-secondary); border: 1px solid var(--border); padding: 4px 10px; border-radius: 6px; cursor: pointer; font: inherit; font-size: 12px; }
+  .presets button[aria-pressed="true"] { color: var(--text-primary); border-color: var(--text-secondary); font-weight: 600; }
+  .presets button:focus-visible, .slider input:focus-visible, .tbl input:focus-visible { outline: 2px solid var(--series-1); outline-offset: 2px; }
+  .slider { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; font-size: 13px; color: var(--text-secondary); }
+  .slider input { width: 200px; max-width: 100%; }
+  .tbl tr.off td { color: var(--text-muted); }
+  #gli .tbl td, #gli .tbl th { white-space: normal; }
   .span2 { grid-column: span 2; }
   @media (max-width: 820px) { .span2 { grid-column: auto; } }
   .wide { grid-column: 1 / -1; display: grid; gap: 10px; }
@@ -608,7 +617,11 @@ const GLI_PARTS = [
   { id: "US_CREDIT", label: "US-Bankkredite", group: "private", lvl: true },
   { id: "EZ_LOANS", label: "Euroraum: Kredite an den Privatsektor", group: "private", lvl: true },
 ];
-const GLI_W_CB = 0.25;   // Gewicht Zentralbanken; Rest Privatsektor (Howell: Privatsektor dominiert den GLI)
+// Konfiguration: Gewicht der Zentralbank-Gruppe (Rest Privatsektor), Modus "gleich" = alle aktiven Bausteine gleich gewichtet,
+// und abgewählte Bausteine. Voreinstellung: Privatsektor dominiert (Howell), 25 % Zentralbanken ist eine Annahme.
+const GLI_DEFAULT = { wCb: 0.25, equal: false, off: [] };
+let gliCfg = (() => { try { return { ...GLI_DEFAULT, ...(JSON.parse(localStorage.getItem("gli-cfg")) || {}) }; } catch (e) { return { ...GLI_DEFAULT }; } })();
+const saveGliCfg = () => { try { localStorage.setItem("gli-cfg", JSON.stringify(gliCfg)); } catch (e) { /* ohne Speicher weiter */ } };
 
 function buildGli() {
   const monthlyLast = id => { const o = {}; (DATA.series[id] || { points: [] }).points.forEach(([d, v]) => { o[d.slice(0, 7)] = v; }); return o; };
@@ -625,10 +638,14 @@ function buildGli() {
   if (ks.length < 60) { gli = null; return; }
   const rank = vals => vals.map(v => vals.reduce((a, x) => a + (x < v ? 1 : x === v ? 0.5 : 0), 0) / vals.length * 100);
   parts.forEach(p => { p.rank = rank(ks.map(k => p.yoy[k])); });
-  const cbP = parts.filter(p => p.group === "cb"), prP = parts.filter(p => p.group === "private");
+  parts.forEach(p => { p.on = !gliCfg.off.includes(p.id); });
+  if (!parts.some(p => p.on)) parts[0].on = true;                 // mindestens ein Baustein bleibt aktiv
+  const act = parts.filter(p => p.on);
+  const cbP = act.filter(p => p.group === "cb"), prP = act.filter(p => p.group === "private");
   const avg = (ps, i) => ps.reduce((s, p) => s + p.rank[i], 0) / ps.length;
-  const wCb = cbP.length && prP.length ? GLI_W_CB : (cbP.length ? 1 : 0);
-  const mixed = ks.map((_, i) => (cbP.length ? wCb * avg(cbP, i) : 0) + (prP.length ? (1 - wCb) * avg(prP, i) : 0));
+  const wCb = cbP.length && prP.length ? gliCfg.wCb : (cbP.length ? 1 : 0);
+  const mixed = gliCfg.equal ? ks.map((_, i) => avg(act, i))
+    : ks.map((_, i) => (cbP.length ? wCb * avg(cbP, i) : 0) + (prP.length ? (1 - wCb) * avg(prP, i) : 0));
   const idx = rank(mixed);
   const t0 = miOf(GLI_TROUGH), cyc = i => 50 - GLI_AMPL * Math.cos(2 * Math.PI * (i - t0) / GLI_CYCLE_MONTHS);
   const first = miOf(ks[0]), lastI = miOf(ks[ks.length - 1]), endI = miOf("2029-06");
@@ -649,7 +666,8 @@ function buildGli() {
   const rising = (lastI - t0) % GLI_CYCLE_MONTHS < GLI_CYCLE_MONTHS / 2;
   const li = ks.length - 1;
   gli = { rSine, lags, bestLag, now: idx[li], nowDate: ks[li], rising, nextPeak: keyOf(nextPeak), nextTrough: keyOf(nextTrough),
-          parts: parts.map(p => ({ label: p.label, group: p.group, yoy: p.yoy[ks[li]], rank: p.rank[li] })), n: ks.length, first: ks[0],
+          parts: parts.map(p => ({ id: p.id, label: p.label, group: p.group, on: p.on, yoy: p.yoy[ks[li]], rank: p.rank[li] })), n: ks.length, first: ks[0],
+          wCb: cbP.length && prP.length ? gliCfg.wCb : (cbP.length ? 1 : 0), equal: gliCfg.equal, nActive: act.length,
           marks: [{ d: GLI_TROUGH, label: "Tief 12/22" }, { d: keyOf(peak(0)), label: "Hoch ~9/25" }, { d: keyOf(trough(1)), label: "Tief ~5/28" }] };
 }
 
@@ -676,10 +694,20 @@ function renderGli() {
       </div>
       <div>
         <h3>Unser Proxy aus öffentlichen Daten</h3>
-        <p class="fu-text">Jeder Baustein wird als Veränderung zum Vorjahr in einen Perzentil-Rang (0–100) über ${mon(gli.first)} bis ${mon(gli.nowDate)} umgerechnet. Der Index mischt Zentralbanken (${num(GLI_W_CB * 100, 0)} %) und Privatsektor (${num((1 - GLI_W_CB) * 100, 0)} %) und wird erneut auf 0–100 normiert.</p>
+        <p class="fu-text">Jeder Baustein wird als Veränderung zum Vorjahr in einen Perzentil-Rang (0–100) über ${mon(gli.first)} bis ${mon(gli.nowDate)} umgerechnet. ${gli.equal ? `Alle ${gli.nActive} aktiven Bausteine zählen gleich viel.` : `Gewichtung: Zentralbanken ${num(gli.wCb * 100, 0)} %, Privatsektor ${num((1 - gli.wCb) * 100, 0)} %.`} Anschließend wird der Mittelwert erneut auf 0–100 normiert.</p>
+        <div class="gli-ctl" id="gli-ctl">
+          <div class="presets" role="group" aria-label="Voreinstellungen">
+            <button type="button" data-preset="default" aria-pressed="${!gli.equal && gli.wCb === 0.25}">25 / 75 (Voreinstellung)</button>
+            <button type="button" data-preset="equal" aria-pressed="${gli.equal}">Gleichgewichtet</button>
+            <button type="button" data-preset="cb" aria-pressed="${!gli.equal && gli.wCb === 1}">Nur Zentralbanken</button>
+            <button type="button" data-preset="private" aria-pressed="${!gli.equal && gli.wCb === 0}">Nur Privatsektor</button>
+          </div>
+          <label class="slider">Gewicht Zentralbanken: <b>${num(gliCfg.wCb * 100, 0)} %</b>
+            <input type="range" id="gli-w" min="0" max="100" step="5" value="${Math.round(gliCfg.wCb * 100)}" ${gli.equal ? "disabled" : ""} aria-label="Gewicht der Zentralbanken in Prozent"></label>
+        </div>
         <div class="tbl"><table>
-          <thead><tr><th>Baustein</th><th>Gruppe</th><th>YoY</th><th>Rang (0–100)</th></tr></thead>
-          <tbody>${gli.parts.map(p => `<tr><td>${p.label}</td><td>${p.group === "cb" ? "Zentralbank" : "Privatsektor"}</td><td>${sgn(p.yoy)} %</td><td>${num(p.rank, 0)}</td></tr>`).join("")}</tbody>
+          <thead><tr><th>Aktiv</th><th>Baustein</th><th>Gruppe</th><th>YoY</th><th>Rang (0–100)</th></tr></thead>
+          <tbody>${gli.parts.map(p => `<tr class="${p.on ? "" : "off"}"><td><input type="checkbox" data-part="${p.id}" ${p.on ? "checked" : ""} aria-label="${p.label} verwenden"></td><td>${p.label}</td><td>${p.group === "cb" ? "Zentralbank" : "Privatsektor"}</td><td>${sgn(p.yoy)} %</td><td>${num(p.rank, 0)}</td></tr>`).join("")}</tbody>
         </table></div>
         <ul class="bul">
           <li><b>Aktuell (${mon(gli.nowDate)}):</b> ${num(gli.now, 0)} von 100, ${lvl}.</li>
@@ -687,10 +715,41 @@ function renderGli() {
           <li><b>Passt der Sinus zu den Daten?</b> Korrelation Proxy zu Sinus r = ${num(gli.rSine, 2)} (${strength(gli.rSine)} Gleichlauf). ${Math.abs(gli.rSine) < 0.3 ? "Der 65-Monats-Rhythmus ist im Proxy nicht klar erkennbar." : "Der Rhythmus ist im Proxy teilweise erkennbar, aber nicht streng."}</li>
           <li><b>Vorlauf zur Zinskurve 10J–2J:</b> Höchste Korrelation bei ${gli.bestLag.L} Monaten Vorlauf (r = ${num(gli.bestLag.r, 2)}); bei 9 Monaten r = ${num(l9.r, 2)}. ${gli.bestLag.L < 9 ? "Der im Artikel genannte Vorlauf von 9 Monaten zeigt sich im Proxy nicht als Maximum." : ""}</li>
         </ul>
-        <p class="note">Näherung, keine Replikation: Howells GLI umfasst rund 80 Länder inkl. China und Schattenbanken; hier nur Zentralbanken (Fed, EZB, BoJ, BoC, SNB; BoE und PBoC fehlen mangels freier Daten), G4-M2, US-Bankbilanzen und Euroraum-Kredite. Gewichte (25 % / 75 %) sind eine Annahme. Der Zyklus-Sinus ist eine rechnerische Fortschreibung aus dem Artikel mit frei gewählter Amplitude, keine Prognose und keine Anlageberatung.</p>
+        <p class="note">Näherung, keine Replikation: Howells GLI umfasst rund 80 Länder inkl. China und Schattenbanken; hier nur Zentralbanken (Fed, EZB, BoJ, BoC, SNB; BoE und PBoC fehlen mangels freier Daten), G4-M2, US-Bankbilanzen und Euroraum-Kredite. Die Gewichte sind eine Annahme und oben einstellbar (Voreinstellung 25 % / 75 %). Der Zyklus-Sinus ist eine rechnerische Fortschreibung aus dem Artikel mit frei gewählter Amplitude, keine Prognose und keine Anlageberatung.</p>
       </div>
     </div>`;
 }
+
+function refreshGli(full = true) {
+  saveGliCfg(); buildGli(); if (full) renderGli();
+  PANELS.forEach((p, pi) => p.charts.forEach((c, ci) => { if (c.marks === "gli") {
+    const from = fromDate(rangeMonths && c.minMonths ? Math.max(rangeMonths, c.minMonths) : rangeMonths);
+    const host = document.getElementById(`plot-${pi}-${ci}`);
+    drawChart(host, c, from);
+    const head = host.closest(".card").querySelector(".chart-last"); if (head) head.textContent = c.fmt(last(DATA.series.GLI_PROXY)[1]);
+  } }));
+}
+
+document.addEventListener("click", e => {
+  const b = e.target.closest("#gli-ctl [data-preset]"); if (!b || !DATA) return;
+  const pr = b.dataset.preset;
+  if (pr === "equal") gliCfg.equal = true; else { gliCfg.equal = false; gliCfg.wCb = pr === "default" ? 0.25 : pr === "cb" ? 1 : 0; }
+  if (pr === "default") gliCfg.off = [];
+  refreshGli();
+});
+document.addEventListener("input", e => {
+  if (e.target.id === "gli-w" && DATA) {   // beim Ziehen nur Chart und Beschriftung aktualisieren, damit der Regler bedienbar bleibt
+    gliCfg.wCb = +e.target.value / 100; gliCfg.equal = false;
+    const lbl = e.target.closest("label").querySelector("b"); if (lbl) lbl.textContent = num(gliCfg.wCb * 100, 0) + " %";
+    refreshGli(false);
+  }
+});
+document.addEventListener("change", e => { if (e.target.id === "gli-w" && DATA) refreshGli(true); });
+document.addEventListener("change", e => {
+  const id = e.target.dataset && e.target.dataset.part; if (!id || !DATA) return;
+  gliCfg.off = e.target.checked ? gliCfg.off.filter(x => x !== id) : [...new Set([...gliCfg.off, id])];
+  refreshGli();
+});
 
 const stamp = (msg, err) => {
   const el = document.getElementById("updated");
