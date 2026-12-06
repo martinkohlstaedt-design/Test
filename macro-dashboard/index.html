@@ -1,0 +1,859 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>US Makro-Dashboard</title>
+<style>
+  :root {
+    color-scheme: light;
+    --bg: #f4f4f2; --surface-1: #fcfcfb; --border: #e1e0dc;
+    --text-primary: #0b0b0b; --text-secondary: #52514e; --text-muted: #8a8984;
+    --grid: #ebeae6; --rec: rgba(120,120,115,.14);
+    --series-1: #2a78d6; --series-2: #eb6834; --series-3: #1baf7a; --series-4: #eda100;
+    --good: #1a7f37; --warn: #9a6700; --crit: #c62828;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:where(:not([data-theme="light"])) {
+      color-scheme: dark;
+      --bg: #121211; --surface-1: #1a1a19; --border: #2e2e2c;
+      --text-primary: #ffffff; --text-secondary: #c3c2b7; --text-muted: #8f8e86;
+      --grid: #2a2a28; --rec: rgba(200,200,190,.12);
+      --series-1: #3987e5; --series-2: #d95926; --series-3: #199e70; --series-4: #c98500;
+      --good: #4cc16a; --warn: #e3b341; --crit: #f0605d;
+    }
+  }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --bg: #121211; --surface-1: #1a1a19; --border: #2e2e2c;
+    --text-primary: #ffffff; --text-secondary: #c3c2b7; --text-muted: #8f8e86;
+    --grid: #2a2a28; --rec: rgba(200,200,190,.12);
+    --series-1: #3987e5; --series-2: #d95926; --series-3: #199e70; --series-4: #c98500;
+    --good: #4cc16a; --warn: #e3b341; --crit: #f0605d;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text-primary);
+         font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  .wrap { max-width: 1280px; margin: 0 auto; padding: 20px 16px 48px; }
+  header { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: end; justify-content: space-between; margin-bottom: 16px; }
+  h1 { font-size: 22px; margin: 0; }
+  .sub { color: var(--text-secondary); font-size: 12px; margin-top: 2px; }
+  .fazit { margin: -4px 0 20px; display: grid; gap: 14px; }
+  .fazit h2 { margin: 0; color: var(--text-primary); text-transform: none; letter-spacing: 0; font-size: 17px; }
+  .fazit .head { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: baseline; justify-content: space-between; }
+  .fazit .asof { color: var(--text-muted); font-size: 12px; }
+  .fazit .verdict { font-size: 15px; font-weight: 600; margin: 0; max-width: 75ch; text-wrap: balance; }
+  .fazit .outlook { margin: 0; max-width: 75ch; color: var(--text-secondary); }
+  .drivers { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 10px 16px; margin: 0; padding: 0; list-style: none; }
+  .drivers li { display: grid; gap: 2px; min-width: 0; }
+  .drivers .dn { font-weight: 600; display: flex; gap: 6px; align-items: baseline; }
+  .drivers .dt { color: var(--text-secondary); font-size: 13px; }
+  .watch { color: var(--text-secondary); font-size: 13px; margin: 0; max-width: 90ch; }
+  .fazit .note { color: var(--text-muted); font-size: 12px; margin: 0; }
+  .toolbar { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
+  .refresh { background: var(--surface-1); color: var(--text-primary); border: 1px solid var(--text-secondary);
+             padding: 6px 12px; border-radius: 6px; cursor: pointer; font: inherit; font-weight: 600; }
+  .refresh:disabled { opacity: .6; cursor: progress; }
+  .refresh:focus-visible, .ranges button:focus-visible { outline: 2px solid var(--series-1); outline-offset: 2px; }
+  .ranges { display: flex; gap: 4px; }
+  .ranges button { background: var(--surface-1); color: var(--text-secondary); border: 1px solid var(--border);
+                   padding: 6px 12px; border-radius: 6px; cursor: pointer; font: inherit; }
+  .ranges button[aria-pressed="true"] { color: var(--text-primary); border-color: var(--text-secondary); font-weight: 600; }
+  .card { background: var(--surface-1); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; }
+  .signals { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-bottom: 20px; }
+  .signal .lbl { color: var(--text-secondary); font-size: 12px; }
+  .signal .val { font-size: 22px; font-weight: 650; margin: 2px 0; font-variant-numeric: tabular-nums; }
+  .signal .state { font-size: 12px; font-weight: 600; display: flex; align-items: center; gap: 5px; }
+  .s-good { color: var(--good); } .s-warn { color: var(--warn); } .s-crit { color: var(--crit); }
+  h2 { font-size: 15px; margin: 26px 0 10px; color: var(--text-secondary); text-transform: uppercase; letter-spacing: .06em; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); gap: 12px; }
+  .gli-ctl { display: grid; gap: 8px; margin: 8px 0; }
+  .presets { display: flex; flex-wrap: wrap; gap: 6px; }
+  .presets button { background: var(--surface-1); color: var(--text-secondary); border: 1px solid var(--border); padding: 4px 10px; border-radius: 6px; cursor: pointer; font: inherit; font-size: 12px; }
+  .presets button[aria-pressed="true"] { color: var(--text-primary); border-color: var(--text-secondary); font-weight: 600; }
+  .presets button:focus-visible, .slider input:focus-visible, .tbl input:focus-visible { outline: 2px solid var(--series-1); outline-offset: 2px; }
+  .slider { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; font-size: 13px; color: var(--text-secondary); }
+  .slider input { width: 200px; max-width: 100%; }
+  .tbl tr.off td { color: var(--text-muted); }
+  #gli .tbl td, #gli .tbl th { white-space: normal; }
+  .span2 { grid-column: span 2; }
+  @media (max-width: 820px) { .span2 { grid-column: auto; } }
+  .wide { grid-column: 1 / -1; display: grid; gap: 10px; }
+  .tbl { overflow-x: auto; }
+  .tbl table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; font-size: 13px; }
+  .tbl th, .tbl td { text-align: left; padding: 6px 12px 6px 0; border-bottom: 1px solid var(--border); white-space: nowrap; }
+  .tbl th { color: var(--text-secondary); font-weight: 600; font-size: 12px; }
+  .fu-text { margin: 0; max-width: 90ch; color: var(--text-secondary); }
+  .cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px 28px; }
+  .cols > div { min-width: 0; }
+  .wide h3 { margin: 0 0 6px; font-size: 13px; color: var(--text-secondary); text-transform: uppercase; letter-spacing: .05em; }
+  .bul { margin: 0; padding-left: 18px; display: grid; gap: 6px; color: var(--text-secondary); font-size: 13px; max-width: 80ch; }
+  .bul b { color: var(--text-primary); }
+  .wide .note { margin: 0; color: var(--text-muted); font-size: 12px; }
+  .chart-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+  .chart-title { font-weight: 600; }
+  .chart-last { font-variant-numeric: tabular-nums; color: var(--text-secondary); font-size: 12px; white-space: nowrap; }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; color: var(--text-secondary); margin: 4px 0 0; }
+  .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+  .plot { height: 230px; position: relative; }
+  .plot svg { display: block; }
+  .tip { position: absolute; top: 4px; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border);
+         border-radius: 6px; padding: 5px 8px; font-size: 12px; line-height: 1.4; white-space: nowrap; z-index: 2;
+         font-variant-numeric: tabular-nums; box-shadow: 0 2px 8px rgba(0,0,0,.12); }
+  .tip i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 5px; }
+  .tip-d { color: var(--text-secondary); }
+  footer { margin-top: 28px; color: var(--text-muted); font-size: 12px; }
+  .err { color: var(--crit); }
+  @media (max-width: 480px) { .grid { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <header>
+    <div>
+      <h1>US Makro-Dashboard</h1>
+      <div class="sub" id="updated">Lade Daten …</div>
+    </div>
+    <div class="toolbar">
+      <button id="refresh" class="refresh" type="button">↻ Aktualisieren</button>
+      <div class="ranges" id="ranges" role="group" aria-label="Zeitraum"></div>
+    </div>
+  </header>
+
+  <section class="signals" id="signals" aria-label="Signale"></section>
+  <section class="card fazit" id="fazit" aria-label="Fazit"></section>
+  <div id="panels"></div>
+
+  <footer>Quelle: FRED (Federal Reserve Bank of St. Louis). Zentralbank-Liquidität = Fed-Bilanz abzüglich Treasury-Konto (TGA) und Reverse Repo, plus EZB- und BoJ-Bilanz zu Kassakursen in USD; vor 12/2002 ist die Fed-Geldbasis eine Näherung, PBoC fehlt. Graue Flächen = NBER-Rezessionen. Gestrichelte Linien: gelb = erhöht, rot = Alarm (rote Fläche = kritischer Bereich). Der offizielle ISM-PMI ist nicht frei verfügbar; Philly-Fed und Empire-State dienen als Ersatz. Signalschwellen sind einfache Faustregeln, keine Anlageberatung.</footer>
+</div>
+
+<script>
+// Fokus: US-Aktien und Krypto. Die übrigen Reihen liegen weiter in data/us.json (siehe fetch_data.py)
+const PANELS = [
+  { title: "Liquidität", charts: [
+    { title: "Global M2 in USD (ohne China)", series: ["GLOBALM2"], fmt: v => v.toFixed(1) + " Bio. $" },
+    { title: "Fed-Bilanzsumme", series: ["WALCL"], div: 1e6, fmt: v => v.toFixed(2) + " Bio. USD" },
+    { title: "Liquiditätszyklus: Impuls Zentralbanken (YoY, Fed netto + EZB + BoJ)", series: ["LIQ_YOY"], fmt: v => (v >= 0 ? "+" : "") + v.toFixed(1) + " %", zero: true },
+    { title: "Zentralbank-Liquidität gesamt (USD, wöchentlich)", series: ["LIQ_TOTAL"], fmt: v => v.toFixed(2) + " Bio. $" },
+    { title: "Zentralbank-Liquidität nach Bank (Fed netto, EZB, BoJ)", series: ["LIQ_FED", "LIQ_ECB", "LIQ_BOJ"], fmt: v => v.toFixed(2) + " Bio. $" },
+  ]},
+  { title: "Global Liquidity Index (Proxy nach Howell)", extra: "gli", charts: [
+    { title: "Global Liquidity Index (Proxy, 0–100), Sinus von 2023 und Howells aktuelle Tiefs", series: ["GLI_PROXY", "GLI_CYCLE"], headSeries: ["GLI_PROXY"],
+      fmt: v => v.toFixed(0), ref: 50, minMonths: 60, marks: "gli", span2: true },
+  ]},
+  { title: "Zinsen & Dollar", charts: [
+    { title: "Fed Funds Rate", series: ["FEDFUNDS"], fmt: v => v.toFixed(2) + " %" },
+    { title: "10J Realzins (TIPS)", series: ["DFII10"], fmt: v => v.toFixed(2) + " %", zero: true },
+    { title: "Zinskurve 10J–3M (Inversion < 0)", series: ["T10Y3M"], fmt: v => v.toFixed(2) + " pp", zero: true },
+    { title: "Zinskurve 10J–5J (Flattening = Howells Liquiditätssignal)", series: ["YC_10_5"], fmt: v => v.toFixed(2) + " pp", zero: true },
+    { title: "US-Dollar-Index (breit)", series: ["DTWEXBGS"], fmt: v => v.toFixed(1) },
+  ]},
+  { title: "Fed-Zinserhöhungen & US-Dollar", extra: "fedusd", charts: [
+    { title: "Fed Funds mit Zinserhöhungsphasen", series: ["FEDFUNDS"], fmt: v => v.toFixed(2) + " %", phases: true },
+    { title: "Dollar-Index mit Zinserhöhungsphasen", series: ["DTWEXBGS"], fmt: v => v.toFixed(1), phases: true },
+  ]},
+  { title: "Kredit & Stress", charts: [
+    { title: "High-Yield Credit Spread", series: ["BAMLH0A0HYM2"], fmt: v => v.toFixed(2) + " pp" },
+    { title: "Credit Spread Investment Grade (Baa minus 10J)", series: ["BAA10Y"], fmt: v => v.toFixed(2) + " pp" },
+    { title: "VIX", series: ["VIXCLS"], fmt: v => v.toFixed(1) },
+    { title: "Finanzbedingungen NFCI (> 0 = restriktiv)", series: ["NFCI"], fmt: v => v.toFixed(2), zero: true },
+  ]},
+  { title: "Bewertung S&P 500", charts: [
+    { title: "Shiller-KGV (CAPE)", series: ["SPX_CAPE"], fmt: v => v.toFixed(1) },
+    { title: "KGV (trailing)", series: ["SPX_PE"], fmt: v => v.toFixed(1) },
+    { title: "Gewinnrendite minus 10J-Rendite", series: ["SPX_ERP"], fmt: v => v.toFixed(2) + " pp", zero: true },
+  ]},
+  { title: "Risikoassets", charts: [
+    { title: "S&P 500", series: ["SP500"], fmt: v => v.toLocaleString("de-DE", {maximumFractionDigits: 0}), log: true },
+    { title: "Bitcoin (USD)", series: ["CBBTCUSD"], fmt: v => "$" + Math.round(v).toLocaleString("de-DE"), log: true },
+  ]},
+  { title: "Konjunktur (Ersatz für ISM)", charts: [
+    { title: "Philly-Fed und Empire-State Industrieindex", series: ["GACDFSA066MSFRBPHI", "GACDISA066MSFRBNY"], fmt: v => v.toFixed(1), zero: true },
+  ]},
+  { title: "Makro-Bremse", charts: [
+    { title: "Kern-PCE (Fed-Zielgröße, YoY)", series: ["PCEPILFE"], fmt: v => v.toFixed(2) + " %", ref: 2 },
+    { title: "Sahm-Rule (Rezessionssignal ab 0,5)", series: ["SAHMREALTIME"], fmt: v => v.toFixed(2) + " pp" },
+  ]},
+];
+
+// Kritische Grenzen: warn = erhöht, crit = Alarm, dir = Richtung, in der es kritisch wird.
+// Dieselben Werte steuern die Ampeln oben und die Linien in den Charts.
+const LIM = {
+  DFII10: { warn: 1.5, crit: 2.5, dir: "up" },
+  T10Y3M: { warn: 0.5, crit: 0, dir: "down" },
+  BAMLH0A0HYM2: { warn: 4, crit: 5, dir: "up" },
+  BAA10Y: { warn: 2.5, crit: 3.5, dir: "up" },
+  VIXCLS: { warn: 20, crit: 30, dir: "up" },
+  NFCI: { warn: -0.3, crit: 0, dir: "up" },
+  SPX_CAPE: { warn: 28, crit: 35, dir: "up" },
+  SPX_ERP: { warn: 0, dir: "down" },
+  PCEPILFE: { warn: 2.5, crit: 3, dir: "up" },
+  SAHMREALTIME: { warn: 0.3, crit: 0.5, dir: "up" },
+  LIQ_YOY: { warn: 2, crit: 0, dir: "down" },
+  GACDFSA066MSFRBPHI: { warn: 0, dir: "down" },
+};
+const level = (l, v) => l.dir === "up"
+  ? (v >= l.crit ? "crit" : v >= l.warn ? "warn" : "good")
+  : (v <= l.crit ? "crit" : v <= l.warn ? "warn" : "good");
+
+// Signale: [Label, Serie, Formatierer, Bewertungsfunktion -> "good"|"warn"|"crit"]
+const SIGNALS = [
+  ["Global M2 (ohne China)", "GLOBALM2", v => v.toFixed(1) + " Bio. $", () => { const y = last(DATA.series.GLOBALM2_YOY)[1]; return y < 0 ? "crit" : y < 4 ? "warn" : "good"; },
+    () => (last(DATA.series.GLOBALM2_YOY)[1] >= 0 ? "+" : "") + last(DATA.series.GLOBALM2_YOY)[1].toFixed(1) + " % YoY · " + m2Src()],
+  ["Liquiditätszyklus (Impuls)", "LIQ_YOY", v => (v >= 0 ? "+" : "") + v.toFixed(1) + " %", v => level(LIM.LIQ_YOY, v),
+    () => "Fed netto + EZB + BoJ, YoY"],
+  ["10J Realzins", "DFII10", v => v.toFixed(2) + " %", v => level(LIM.DFII10, v)],
+  ["Zinskurve 10J–3M", "T10Y3M", v => v.toFixed(2) + " pp", v => level(LIM.T10Y3M, v)],
+  ["Credit Spread (HY)", "BAMLH0A0HYM2", v => v.toFixed(2) + " pp", v => level(LIM.BAMLH0A0HYM2, v)],
+  ["VIX", "VIXCLS", v => v.toFixed(1), v => level(LIM.VIXCLS, v)],
+  ["Finanzbedingungen (NFCI)", "NFCI", v => v.toFixed(2), v => level(LIM.NFCI, v)],
+  ["Shiller-KGV (CAPE)", "SPX_CAPE", v => v.toFixed(1), v => level(LIM.SPX_CAPE, v)],
+  ["Kern-PCE (YoY)", "PCEPILFE", v => v.toFixed(2) + " %", v => level(LIM.PCEPILFE, v)],
+  ["Sahm-Rule", "SAHMREALTIME", v => v.toFixed(2) + " pp", v => level(LIM.SAHMREALTIME, v)],
+];
+// Quellen der Global-M2-Kachel; hinterherhinkende Werte (UK M4) werden bis zu 2 Monate fortgeschrieben
+const m2Src = () => {
+  const s = DATA.series.GLOBALM2, e = (s.est || {})[last(s)[0].slice(0, 7)];
+  return e ? e.join(", ") + " fortgeschrieben" : "US, EZ, JP, UK";
+};
+const STATE = { good: ["●", "Unauffällig"], warn: ["▲", "Erhöht"], crit: ["■", "Alarm"] };
+const RANGES = [["1M", 1], ["1J", 12], ["5J", 60], ["10J", 120], ["25J", 300], ["Max", 0]];  // Monate
+
+let DATA, rangeMonths = 120, recessions = [];
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const last = s => s.points[s.points.length - 1];
+
+function computeRecessions() {
+  const pts = DATA.series.USREC.points; recessions = []; let start = null;
+  pts.forEach(([d, v], i) => {
+    if (v === 1 && !start) start = d;
+    if (v === 0 && start) { recessions.push([start, pts[i - 1][0]]); start = null; }
+  });
+  if (start) recessions.push([start, pts[pts.length - 1][0]]);
+}
+
+// Der Zeitraum endet am jüngsten Datenpunkt (nicht am heutigen Datum), sonst bleiben veraltete Daten leer.
+function fromDate(months = rangeMonths) {
+  if (!months) return "0000-01-01";
+  const end = Object.values(DATA.series).reduce((m, s) => { const d = last(s)[0]; return s.projection || d <= m ? m : d; }, "0000-01-01");
+  const d = new Date(end + "T00:00:00Z"); d.setUTCMonth(d.getUTCMonth() - months);
+  return d.toISOString().slice(0, 10);
+}
+
+function renderSignals() {
+  document.getElementById("signals").innerHTML = SIGNALS.map(([lbl, id, fmt, rate, note]) => {
+    const s = DATA.series[id]; if (!s) return "";
+    const [d, v] = last(s), st = rate(v), [icon, text] = STATE[st];
+    return `<div class="card signal"><div class="lbl">${lbl}</div><div class="val">${fmt(v)}</div>
+      <div class="state s-${st}"><span aria-hidden="true">${icon}</span>${text}</div>
+      <div class="lbl">${note ? note() + " · " : ""}Stand ${d.slice(0, 7)}</div></div>`;
+  }).join("");
+}
+
+function buildLayout() {
+  const panels = document.getElementById("panels");
+  panels.innerHTML = PANELS.map((p, pi) => `<h2>${p.title}</h2><div class="grid">` + p.charts.map((c, ci) => {
+    if (!c.series.every(id => DATA.series[id])) return "";   // Reihe (noch) nicht vorhanden, z. B. vor dem ersten Datenabruf
+    const colors = c.series.map((_, i) => `var(--series-${i + 1})`);
+    const legend = c.series.length > 1
+      ? `<div class="legend">${c.series.map((id, i) => `<span><i style="background:${colors[i]}"></i>${DATA.series[id].name.replace(/ \((YoY|USD Bio\.)\)/, "")}</span>`).join("")}</div>` : "";
+    const [, v] = last(DATA.series[c.series[0]]);
+    return `<div class="card${c.span2 ? " span2" : ""}"><div class="chart-head"><span class="chart-title">${c.title}</span>
+      <span class="chart-last">${(c.headSeries || c.series).map(id => c.fmt(last(DATA.series[id])[1] / (c.div || 1))).join(" · ")}</span></div>
+      ${legend}<div class="plot" id="plot-${pi}-${ci}"></div></div>`;
+  }).join("") + (p.extra ? `<div class="card wide" id="${p.extra}"></div>` : "") + `</div>`).join("");
+}
+
+const SVGNS = "http://www.w3.org/2000/svg";
+const T = s => new Date(s + "T00:00:00Z").getTime();
+const compact = new Intl.NumberFormat("de-DE", { notation: "compact", maximumFractionDigits: 1 });
+
+function niceTicks(lo, hi, n = 5) {
+  const span = hi - lo || 1, raw = span / n, mag = Math.pow(10, Math.floor(Math.log10(raw)));
+  const step = [1, 2, 2.5, 5, 10].map(m => m * mag).find(s => s >= raw) || raw;
+  const out = [];
+  for (let v = Math.ceil(lo / step) * step; v <= hi + step * 1e-9; v += step) out.push(+v.toFixed(10) || 0);
+  return out;
+}
+
+function fmtTick(v, dec) {
+  const a = Math.abs(v);
+  if (a >= 1e6) return +(v / 1e6).toFixed(1) + " Mio";
+  if (a >= 1e4) return +(v / 1e3).toFixed(0) + "k";
+  return v.toLocaleString("de-DE", { minimumFractionDigits: dec || 0, maximumFractionDigits: dec != null ? dec : a < 10 ? 2 : 0 });
+}
+
+function el(name, attrs = {}, parent) {
+  const n = document.createElementNS(SVGNS, name);
+  for (const k in attrs) n.setAttribute(k, attrs[k]);
+  if (parent) parent.appendChild(n);
+  return n;
+}
+
+const isDaily = pts => pts.length > 1 && (pts[1][0] - pts[0][0]) < 9 * 864e5;
+
+function drawChart(host, c, from) {
+  host.innerHTML = "";
+  const W = Math.max(host.clientWidth, 200), H = host.clientHeight || 230;
+  const m = { l: 46, r: 10, t: 8, b: 22 }, iw = W - m.l - m.r, ih = H - m.t - m.b;
+  const MIN_PTS = 3, FALLBACK_PTS = 6;
+  const data = c.series.map((id, i) => {
+    const s = DATA.series[id];
+    let raw = s.points.filter(([d]) => d >= from), fallback = false;
+    if (raw.length < MIN_PTS && !s.projection) { raw = s.points.slice(-FALLBACK_PTS); fallback = raw.length > 0; }  // seltene Veröffentlichung
+    return { id, name: s.name.replace(/ \((YoY|USD Bio\.)\)/, ""), color: `var(--series-${i + 1})`, fallback, dash: s.dash,
+             pts: raw.map(([d, v]) => [T(d), v / (c.div || 1), d]) };
+  });
+  const all = data.flatMap(s => s.pts);
+  if (!all.length) { host.textContent = "Keine Daten"; return; }
+  const x0 = Math.min(...all.map(p => p[0])), x1 = Math.max(...all.map(p => p[0]));
+  let ys = all.map(p => p[1]);
+  if (c.zero || c.bar) ys.push(0);
+  if (c.ref != null) ys.push(c.ref);
+  const log = !!c.log;
+  const lim = LIM[c.series[0]];
+  const limLines = [];
+  if (lim) {
+    const dMin = Math.min(...ys), dMax = Math.max(...ys), near = (dMax - dMin) * 0.6;
+    [["warn", "Erhöht"], ["crit", "Alarm"]].forEach(([k, name]) => {
+      const v = lim[k];
+      if (v != null && v >= dMin - near && v <= dMax + near) limLines.push({ k, v, name });
+    });
+    limLines.forEach(l => ys.push(l.v));
+  }
+  const tf = v => log ? Math.log10(v) : v;
+  let lo = Math.min(...ys.map(tf)), hi = Math.max(...ys.map(tf));
+  const pad = (hi - lo || 1) * 0.06; lo -= pad; hi += pad;
+  const X = t => m.l + (t - x0) / (x1 - x0 || 1) * iw;
+  const Y = v => m.t + (1 - (tf(v) - lo) / (hi - lo)) * ih;
+
+  const svg = el("svg", { width: W, height: H, viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": c.title }, host);
+
+  recessions.forEach(([a, b]) => {
+    const ra = Math.max(T(a), x0), rb = Math.min(T(b), x1);
+    if (rb > ra) el("rect", { x: X(ra), y: m.t, width: Math.max(X(rb) - X(ra), 1), height: ih, style: "fill:var(--rec)" }, svg);
+  });
+
+  if (c.phases && fedUsd) fedUsd.cycles.forEach(cy => {
+    const pa = Math.max(T(cy.s + "-01"), x0), pb = Math.min(T(cy.e + "-01"), x1);
+    if (pb > pa) el("rect", { x: X(pa), y: m.t, width: Math.max(X(pb) - X(pa), 1), height: ih, style: "fill:var(--series-4);opacity:.2" }, svg);
+  });
+
+  const yt = log
+    ? (() => { const o = []; for (let e = Math.floor(lo) - 1; e <= Math.ceil(hi); e++) [1, 2, 5].forEach(k => {
+        const v = k * Math.pow(10, e); if (Math.log10(v) >= lo && Math.log10(v) <= hi) o.push(v); }); return o; })()
+    : niceTicks(lo, hi);
+  const dec = !log && yt.length > 1 ? Math.max(0, -Math.floor(Math.log10(Math.abs(yt[1] - yt[0])) + 1e-9)) : undefined;
+  yt.forEach(v => {
+    const y = Y(v);
+    el("line", { x1: m.l, x2: W - m.r, y1: y, y2: y, style: "stroke:var(--grid)", "stroke-width": 1 }, svg);
+    const t = el("text", { x: m.l - 6, y: y + 4, "text-anchor": "end", style: "fill:var(--text-muted)", "font-size": 11 }, svg);
+    t.textContent = fmtTick(v, dec);
+  });
+
+  const span = (x1 - x0) / (365.25 * 864e5), step = span > 40 ? 10 : span > 18 ? 5 : span > 8 ? 2 : 1;
+  const y0 = new Date(x0).getUTCFullYear(), y1 = new Date(x1).getUTCFullYear();
+  const xlabel = (x, s) => { if (x < m.l - 4 || x > W - m.r + 4) return;
+    x = Math.min(Math.max(x, m.l + 16), W - m.r - 16);
+    el("text", { x, y: H - 6, "text-anchor": "middle", style: "fill:var(--text-muted)", "font-size": 11 }, svg).textContent = s; };
+  if (span < 0.3) {  // sehr kurz: Tagesmarken
+    const days = (x1 - x0) / 864e5, stepDays = days <= 10 ? 2 : days <= 35 ? 7 : 14;
+    for (let t = x0; t <= x1 + 1; t += stepDays * 864e5)
+      xlabel(X(t), new Date(t).toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit", timeZone: "UTC" }));
+  } else if (span < 3) {  // kurze Zeiträume: Monatsmarken
+    const every = span < 1.5 ? 2 : span < 2 ? 4 : 6, d0 = new Date(x0);
+    for (let k = 0, mo = d0.getUTCFullYear() * 12 + d0.getUTCMonth() + 1; k < 40; k++, mo++) {
+      if (mo % every) continue;
+      const t = Date.UTC(Math.floor(mo / 12), mo % 12, 1); if (t > x1) break;
+      xlabel(X(t), new Date(t).toLocaleDateString("de-DE", { month: "short", year: "2-digit", timeZone: "UTC" }));
+    }
+  } else {
+    for (let yr = Math.ceil(y0 / step) * step; yr <= y1; yr += step) xlabel(X(Date.UTC(yr, 0, 1)), yr);
+  }
+
+  const crit = limLines.find(l => l.k === "crit");
+  if (crit) {
+    const yc = Y(crit.v), top = lim.dir === "up" ? m.t : yc, ht = lim.dir === "up" ? yc - m.t : m.t + ih - yc;
+    if (ht > 0) el("rect", { x: m.l, y: top, width: iw, height: ht, style: "fill:var(--crit);opacity:.07" }, svg);
+  }
+  limLines.forEach(l => {
+    const y = Y(l.v), col = `var(--${l.k})`;
+    el("line", { x1: m.l, x2: W - m.r, y1: y, y2: y, style: `stroke:${col}`, "stroke-width": 1.25, "stroke-dasharray": "5 3" }, svg);
+    const t = el("text", { x: m.l + 4, y: y + (lim.dir === "up" && l.k === "crit" || lim.dir === "down" && l.k === "warn" ? -4 : 11),
+      style: `fill:${col}`, "font-size": 10, "font-weight": 600 }, svg);
+    t.textContent = `${l.name} ${l.v.toLocaleString("de-DE")}`;
+  });
+
+  const hline = (v, dash) => el("line", { x1: m.l, x2: W - m.r, y1: Y(v), y2: Y(v), style: "stroke:var(--text-muted)",
+    "stroke-width": 1, "stroke-dasharray": dash }, svg);
+  if (c.zero && !log) hline(0, "");
+  if (c.ref != null) hline(c.ref, "3 3");
+
+  data.forEach(s => {
+    if (c.bar) {
+      const bw = Math.max(iw / s.pts.length * 0.7, 1), y0p = Y(0);
+      s.pts.forEach(p => el("rect", { x: X(p[0]) - bw / 2, width: bw, y: Math.min(Y(p[1]), y0p),
+        height: Math.abs(Y(p[1]) - y0p), style: `fill:${s.color}` }, svg));
+    } else {
+      const d = s.pts.map((p, i) => (i ? "L" : "M") + X(p[0]).toFixed(1) + " " + Y(p[1]).toFixed(1)).join("");
+      el("path", { d, fill: "none", style: `stroke:${s.color}`, "stroke-width": 2, "stroke-linejoin": "round", "stroke-linecap": "round",
+        "stroke-dasharray": s.dash || "none" }, svg);
+      if (s.pts.length <= 12) s.pts.forEach(p => el("circle", { cx: X(p[0]), cy: Y(p[1]), r: 2.5, style: `fill:${s.color}` }, svg));
+      const lp = s.pts[s.pts.length - 1];
+      if (!DATA.series[s.id].projection) el("circle", { cx: X(lp[0]), cy: Y(lp[1]), r: 3.5, style: `fill:${s.color};stroke:var(--surface-1)`, "stroke-width": 2 }, svg);
+    }
+  });
+
+  const fb = data.filter(s => s.fallback);
+  if (fb.length) {
+    const gap = (fb[0].pts[fb[0].pts.length - 1][0] - fb[0].pts[0][0]) / 864e5 / Math.max(fb[0].pts.length - 1, 1);
+    el("text", { x: W - m.r, y: m.t + 10, "text-anchor": "end", style: "fill:var(--text-muted)", "font-size": 10 }, svg)
+      .textContent = `${fb[0].pts.length} letzte Werte · ${gap > 80 ? "vierteljährlich" : "monatlich"} veröffentlicht`;
+  }
+
+  if (c.marks === "gli" && gli) gli.marks.forEach((mk, mi) => {
+    const x = X(T(mk.d + "-01")), xe = mk.to ? X(T(mk.to + "-01")) : x;
+    if (xe < m.l || x > W - m.r) return;
+    if (mk.to) el("rect", { x: Math.max(x, m.l), y: m.t, width: Math.min(xe, W - m.r) - Math.max(x, m.l), height: ih, style: "fill:var(--series-4);opacity:.18" }, svg);
+    else el("line", { x1: x, x2: x, y1: m.t, y2: m.t + ih, style: `stroke:var(--${mk.strong ? "series-4" : "text-muted"})`, "stroke-width": mk.strong ? 1.5 : 1, "stroke-dasharray": "2 3" }, svg);
+    const cx = (x + xe) / 2, anchor = cx > W - m.r - 90 ? "end" : cx < m.l + 40 ? "start" : "middle";
+    el("text", { x: anchor === "end" ? W - m.r : cx, y: m.t + 10 + (mi % 3) * 12, "text-anchor": anchor, style: "fill:var(--text-secondary)", "font-size": 10 }, svg).textContent = mk.label;
+  });
+
+  // Hover: Fadenkreuz und Tooltip
+  const cross = el("line", { y1: m.t, y2: m.t + ih, style: "stroke:var(--text-secondary)", "stroke-width": 1, visibility: "hidden" }, svg);
+  const dots = data.map(s => el("circle", { r: 4, style: `fill:${s.color};stroke:var(--surface-1)`, "stroke-width": 2, visibility: "hidden" }, svg));
+  const tip = document.createElement("div");
+  tip.className = "tip"; tip.hidden = true; host.appendChild(tip);
+  const hit = el("rect", { x: m.l, y: m.t, width: iw, height: ih, fill: "transparent" }, svg);
+  const nearest = (pts, t) => {
+    let lo2 = 0, hi2 = pts.length - 1;
+    while (hi2 - lo2 > 1) { const mid = (lo2 + hi2) >> 1; (pts[mid][0] < t ? lo2 = mid : hi2 = mid); }
+    return Math.abs(pts[lo2][0] - t) <= Math.abs(pts[hi2][0] - t) ? pts[lo2] : pts[hi2];
+  };
+  const move = e => {
+    const r = svg.getBoundingClientRect(), px = (e.touches ? e.touches[0].clientX : e.clientX) - r.left;
+    const t = x0 + (px - m.l) / iw * (x1 - x0);
+    const rows = data.map(s => ({ s, p: nearest(s.pts, t) }));
+    const cx = X(rows[0].p[0]);
+    cross.setAttribute("x1", cx); cross.setAttribute("x2", cx); cross.setAttribute("visibility", "visible");
+    rows.forEach((row, i) => { dots[i].setAttribute("cx", X(row.p[0])); dots[i].setAttribute("cy", Y(row.p[1])); dots[i].setAttribute("visibility", c.bar ? "hidden" : "visible"); });
+    const date = new Date(rows[0].p[0]).toLocaleDateString("de-DE", { year: "numeric", month: "short", day: isDaily(rows[0].s.pts) ? "numeric" : undefined, timeZone: "UTC" });
+    tip.innerHTML = `<div class="tip-d">${date}</div>` + rows.map(({ s, p }) =>
+      `<div><i style="background:${s.color}"></i>${data.length > 1 ? s.name + ": " : ""}<b>${c.fmt(p[1])}</b></div>`).join("");
+    tip.hidden = false;
+    const tw = tip.offsetWidth;
+    tip.style.left = Math.min(Math.max(cx - tw / 2, 0), W - tw) + "px";
+  };
+  const leave = () => { cross.setAttribute("visibility", "hidden"); dots.forEach(d => d.setAttribute("visibility", "hidden")); tip.hidden = true; };
+  hit.addEventListener("mousemove", move); hit.addEventListener("mouseleave", leave);
+  hit.addEventListener("touchstart", move, { passive: true }); hit.addEventListener("touchmove", move, { passive: true });
+  hit.addEventListener("touchend", leave);
+}
+
+function drawCharts() {
+  PANELS.forEach((p, pi) => p.charts.forEach((c, ci) => {
+    if (!c.series.every(id => DATA.series[id])) return;
+    const from = fromDate(rangeMonths && c.minMonths ? Math.max(rangeMonths, c.minMonths) : rangeMonths);  // manche Charts brauchen ein Mindestfenster
+    drawChart(document.getElementById(`plot-${pi}-${ci}`), c, from);
+  }));
+}
+
+let resizeTimer;
+window.addEventListener("resize", () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(drawCharts, 120); });
+
+function buildRanges() {
+  const el = document.getElementById("ranges");
+  el.innerHTML = RANGES.map(([l, mo]) => `<button data-m="${mo}" aria-pressed="${mo === rangeMonths}">${l}</button>`).join("");
+  el.onclick = e => {
+    const b = e.target.closest("button"); if (!b) return;
+    if (!DATA) return;
+    rangeMonths = +b.dataset.m;
+    el.querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", x === b));
+    drawCharts();
+  };
+}
+
+
+// ---- Fazit: regelbasierte Einordnung aus den Daten (keine Prognose) ----
+const TONE = { good: ["●", "Rückenwind"], warn: ["▲", "Neutral"], crit: ["■", "Gegenwind"] };
+const RANK = { good: 0, warn: 1, crit: 2 };
+const worst = (...s) => s.reduce((a, b) => RANK[b] > RANK[a] ? b : a, "good");
+const num = (v, d = 1) => v.toLocaleString("de-DE", { minimumFractionDigits: d, maximumFractionDigits: d });
+const sgn = (v, d = 1) => (v >= 0 ? "+" : "−") + num(Math.abs(v), d);
+
+function valueAgo(id, days) {
+  const pts = DATA.series[id].points, end = new Date(last(DATA.series[id])[0]);
+  end.setDate(end.getDate() - days);
+  const iso = end.toISOString().slice(0, 10);
+  let p = pts[0];
+  for (const q of pts) { if (q[0] <= iso) p = q; else break; }
+  return p[1];
+}
+
+function renderFazit() {
+  const v = id => last(DATA.series[id])[1];
+  const st = id => level(LIM[id], v(id));
+  const d3 = id => v(id) - valueAgo(id, 91);
+
+  const m2 = v("GLOBALM2_YOY"), fed3 = (v("WALCL") / valueAgo("WALCL", 91) - 1) * 100;
+  const liq = m2 < 0 ? "crit" : m2 < 4 ? "warn" : "good";
+  const liqTxt = `Global M2 (ohne China) wächst mit ${sgn(m2)} % zum Vorjahr; die Fed-Bilanz hat sich in 3 Monaten um ${sgn(fed3)} % verändert (${num(v("WALCL") / 1e6, 2)} Bio. USD).`;
+
+  const rates = worst(st("DFII10"), st("PCEPILFE"));
+  const ratesTxt = `10J-Realzins ${num(v("DFII10"), 2)} % (3 Monate: ${sgn(d3("DFII10"), 2)} pp), Kern-PCE ${num(v("PCEPILFE"), 2)} %, Fed Funds ${num(v("FEDFUNDS"), 2)} %.`;
+
+  let val = st("SPX_CAPE");
+  if (val === "good" && v("SPX_ERP") <= 0) val = "warn";
+  const valTxt = `Shiller-KGV ${num(v("SPX_CAPE"))}, trailing-KGV ${num(v("SPX_PE"))}; die Gewinnrendite liegt ${num(Math.abs(v("SPX_ERP")), 2)} pp ${v("SPX_ERP") < 0 ? "unter" : "über"} der 10J-Rendite.`;
+
+  const stress = worst(st("BAMLH0A0HYM2"), st("VIXCLS"), st("NFCI"));
+  const stressTxt = `HY-Spread ${num(v("BAMLH0A0HYM2"), 2)} pp, VIX ${num(v("VIXCLS"))}, Finanzbedingungen ${num(v("NFCI"), 2)} (unter 0 = locker).`;
+
+  const macro = worst(st("SAHMREALTIME"), st("T10Y3M"));
+  const macroTxt = `Sahm-Rule ${num(v("SAHMREALTIME"), 2)} pp, Zinskurve 10J–3M ${sgn(v("T10Y3M"), 2)} pp, Philly-Fed ${num(v("GACDFSA066MSFRBPHI"))}, Empire-State ${num(v("GACDISA066MSFRBNY"))}.`;
+
+  const drivers = [["Liquidität", liq, liqTxt], ["Zinsen & Inflation", rates, ratesTxt], ["Bewertung", val, valTxt],
+                   ["Kredit & Stress", stress, stressTxt], ["Konjunktur", macro, macroTxt]];
+  const tail = drivers.filter(d => d[1] === "good").length, head = drivers.filter(d => d[1] === "crit").length;
+
+  let verdict, outlook;
+  if (stress === "crit" || macro === "crit") {
+    verdict = "Risikoscheu: Stress- oder Rezessionssignale sind aktiv.";
+    outlook = "Wenn Kreditspreads, Volatilität oder Arbeitsmarkt kippen, folgen Aktienmärkte typischerweise mit Verzögerung nach. Das spricht für Vorsicht, solange diese Signale nicht abklingen.";
+  } else if (head >= 2 && stress === "good" && macro === "good") {
+    verdict = "Aufwärtstrend intakt, aber anfällig: Stress ist niedrig, Bewertung und Zinsen belasten.";
+    outlook = "Solange Kredit- und Arbeitsmarktsignale ruhig bleiben, sprechen die Daten nicht für einen akuten Einbruch. Der Spielraum nach oben ist bei dieser Bewertung und diesen Realzinsen aber begrenzt, und Rücksetzer bei Zins- oder Inflationsüberraschungen sind wahrscheinlicher als in günstigeren Phasen. Eher seitwärts bis holprig als stark steigend.";
+  } else if (head === 0 && tail >= 3) {
+    verdict = "Konstruktiv: Liquidität, Zinsen und Stresslage stützen Risikoassets.";
+    outlook = "Die Daten sprechen für ein günstiges Umfeld. Der Hauptrisikofaktor wäre ein Umschwung bei Zinsen oder Spreads.";
+  } else {
+    verdict = "Gemischtes Bild: Rückenwind und Gegenwind halten sich ungefähr die Waage.";
+    outlook = "Die Daten geben keine klare Richtung vor. Entscheidend sind die nächsten Veränderungen bei Realzinsen, Credit Spreads und Liquidität.";
+  }
+
+  const watch = `Worauf achten: Wechsel in den Risikoaus-Modus bei HY-Spread über ${LIM.BAMLH0A0HYM2.crit.toLocaleString("de-DE")} pp, VIX über ${LIM.VIXCLS.crit.toLocaleString("de-DE")}, Finanzbedingungen über ${LIM.NFCI.crit.toLocaleString("de-DE")}, Sahm-Rule ab ${LIM.SAHMREALTIME.crit.toLocaleString("de-DE")} oder Inversion der Zinskurve. Entlastung käme von fallenden Realzinsen (unter ${LIM.DFII10.warn.toLocaleString("de-DE")} %) und steigender Liquidität.`;
+
+  document.getElementById("fazit").innerHTML = `
+    <div class="head"><h2>Fazit: Ausblick Aktienmärkte</h2><span class="asof">Stand ${last(DATA.series.SP500)[0]} · S&amp;P 500 ${num(v("SP500"), 0)}</span></div>
+    <p class="verdict">${verdict}</p>
+    <p class="outlook">${outlook}</p>
+    <ul class="drivers">${drivers.map(([n, s, t]) => `<li><span class="dn s-${s}"><span aria-hidden="true">${TONE[s][0]}</span>${n}: ${TONE[s][1]}</span><span class="dt">${t}</span></li>`).join("")}</ul>
+    <p class="watch">${watch}</p>
+    <p class="note">Regelbasierte Einordnung aus den Daten dieser Seite. Sie ändert sich mit den Daten, ist keine Prognose und keine Anlageberatung.</p>`;
+}
+
+
+// ---- Fed-Zinserhöhungen und US-Dollar ----
+let fedUsd = null;
+const miOf = k => +k.slice(0, 4) * 12 + (+k.slice(5, 7)) - 1;
+const keyOf = i => `${Math.floor(i / 12)}-${String(i % 12 + 1).padStart(2, "0")}`;
+
+function analyseFedUsd() {
+  const fed = {}, usd = {};
+  DATA.series.FEDFUNDS.points.forEach(([d, v]) => { fed[d.slice(0, 7)] = v; });
+  DATA.series.DTWEXBGS.points.forEach(([d, v]) => { usd[d.slice(0, 7)] = v; });   // letzter Wert je Monat
+  const ks = Object.keys(fed).sort();
+  const hikes = ks.filter((k, i) => i && fed[k] - fed[ks[i - 1]] >= 0.1);          // Monate mit steigendem Leitzins
+  const groups = [];
+  hikes.forEach(k => { const g = groups[groups.length - 1]; if (g && miOf(k) - miOf(g[1]) <= 14) g[1] = k; else groups.push([k, k]); });
+  const pct = (a, b) => (a && b ? (b / a - 1) * 100 : null);
+  const cycles = groups.map(([a, b]) => ({ s: keyOf(miOf(a) - 1), e: b })).filter(c => c.s !== ks[0] && fed[c.e] - fed[c.s] >= 0.75).map(c => ({
+    ...c, f0: fed[c.s], f1: fed[c.e],
+    during: pct(usd[c.s], usd[c.e]),
+    before: pct(usd[keyOf(miOf(c.s) - 6)], usd[c.s]),
+    after: pct(usd[c.e], usd[keyOf(miOf(c.e) + 6)]),
+  }));
+  // Korrelation der 12-Monats-Veränderungen (Fed Funds in pp, Dollar in %) bei verschiedenen Versätzen
+  const corr = (x, y) => { const n = x.length, mx = x.reduce((a, b) => a + b) / n, my = y.reduce((a, b) => a + b) / n;
+    let sxy = 0, sxx = 0, syy = 0; x.forEach((a, i) => { sxy += (a - mx) * (y[i] - my); sxx += (a - mx) ** 2; syy += (y[i] - my) ** 2; });
+    return sxy / Math.sqrt(sxx * syy); };
+  const lags = [];
+  for (let L = -12; L <= 12; L++) {
+    const xs = [], ys = [];
+    ks.forEach(k => {
+      const i = miOf(k), a = keyOf(i - 12), b = keyOf(i + L), c = keyOf(i + L - 12);
+      if (a in fed && b in usd && c in usd) { xs.push(fed[k] - fed[a]); ys.push(pct(usd[c], usd[b])); }
+    });
+    if (xs.length > 60) lags.push({ L, r: corr(xs, ys), n: xs.length });
+  }
+  const r0 = lags.find(l => l.L === 0);
+  const best = lags.reduce((a, b) => Math.abs(b.r) > Math.abs(a.r) ? b : a);
+  return { cycles, r0, best, firstUsd: DATA.series.DTWEXBGS.points[0][0].slice(0, 7) };
+}
+
+function renderFedUsd() {
+  const box = document.getElementById("fedusd"); if (!box || !fedUsd) return;
+  const { cycles, r0, best } = fedUsd;
+  const mon = k => new Date(k + "-01T00:00:00Z").toLocaleDateString("de-DE", { month: "short", year: "numeric", timeZone: "UTC" });
+  const p = v => v == null ? "–" : `${v >= 0 ? "+" : "−"}${num(Math.abs(v))} %`;
+  const cls = v => v == null ? "" : v >= 0 ? "pos" : "neg";
+  const strength = r => { const a = Math.abs(r); return a < 0.2 ? "praktisch kein" : a < 0.4 ? "nur ein schwacher" : a < 0.6 ? "ein mäßiger" : "ein deutlicher"; };
+  const withUsd = cycles.filter(c => c.during != null);
+  const beforeUp = withUsd.filter(c => c.before > 0).length;
+  const lead = best.L < 0 ? `wenn der Dollar ${-best.L} Monate vor der Zinsänderung gemessen wird (der Dollar läuft den Zinsen also eher voraus)`
+    : best.L > 0 ? `wenn der Dollar ${best.L} Monate nach der Zinsänderung gemessen wird` : "ohne zeitlichen Versatz";
+  box.innerHTML = `
+    <div class="chart-head"><span class="chart-title">Zusammenhang: Zinserhöhungszyklen der Fed und Dollar-Index</span></div>
+    <div class="tbl"><table>
+      <thead><tr><th>Zinserhöhungszyklus</th><th>Fed Funds</th><th>Dollar im Zyklus</th><th>Dollar 6 Mon. davor</th><th>Dollar 6 Mon. danach</th></tr></thead>
+      <tbody>${cycles.map(c => `<tr><td>${mon(c.s)} – ${mon(c.e)}</td><td>${num(c.f0, 2)} → ${num(c.f1, 2)} % (${sgn(c.f1 - c.f0, 2)} pp)</td>
+        <td class="${cls(c.during)}">${p(c.during)}</td><td class="${cls(c.before)}">${p(c.before)}</td><td class="${cls(c.after)}">${p(c.after)}</td></tr>`).join("")}</tbody>
+    </table></div>
+    <p class="fu-text"><b>Einordnung:</b> ${withUsd.length ? `In ${beforeUp} von ${withUsd.length} Zyklen mit Dollar-Daten stieg der Dollar in den 6 Monaten vor dem ersten Zinsschritt. ` : ""}
+    Die Veränderung während des Zyklus fiel unterschiedlich aus: ${withUsd.map(c => `${mon(c.s)}–${mon(c.e)} ${p(c.during)}`).join(", ")}.
+    Bei den 12-Monats-Veränderungen besteht gleichzeitig ${strength(r0.r)} Zusammenhang (r = ${num(r0.r, 2)}); der höchste Wert (r = ${num(best.r, 2)}) ergibt sich, ${lead}.</p>
+    <p class="note">Beschreibend, keine Kausalität: Wenige Zyklen (Dollar-Index breit ab ${fedUsd.firstUsd.slice(0, 4)}), und der Dollar reagiert auch auf Zinsen anderer Zentralbanken, Risikostimmung und Erwartungen. Gelb hinterlegt = Zinserhöhungsphasen der Fed (Leitzins steigt).</p>`;
+}
+
+// ---- Global Liquidity Index (Proxy nach Howell/CrossBorder Capital) ----
+// Der echte GLI ist proprietär (ca. 80 Länder, Privatsektor-Bilanzen). Hier: Näherung aus öffentlichen Daten,
+// nämlich Mittel der Perzentil-Ränge von (a) Zentralbank-Liquidität (Fed netto + EZB + BoJ) und (b) Global M2 (G4), je YoY.
+let gli = null;
+const GLI_CYCLE_MONTHS = 65, GLI_TROUGH = "2022-12", GLI_AMPL = 35;
+
+// Bausteine: group "cb" = Zentralbanken, "private" = Privatsektor (Geldmenge, Bankeinlagen, Kredite). Niveaus (lvl) werden zu YoY umgerechnet.
+const GLI_PARTS = [
+  { id: "LIQ_YOY", label: "Zentralbank-Liquidität (Fed netto + EZB + BoJ)", group: "cb" },
+  { id: "CB_OTHER_USD", label: "Weitere Zentralbanken (BoC, SNB; Bilanzsummen in USD)", group: "cb", lvl: true },
+  { id: "GLOBALM2_YOY", label: "Global M2 ohne China (US, EZ, JP, UK)", group: "private" },
+  { id: "US_DEPOSITS", label: "US-Bankeinlagen", group: "private", lvl: true },
+  { id: "US_CREDIT", label: "US-Bankkredite", group: "private", lvl: true },
+  { id: "EZ_LOANS", label: "Euroraum: Kredite an den Privatsektor", group: "private", lvl: true },
+];
+// Konfiguration: Gewicht der Zentralbank-Gruppe (Rest Privatsektor), Modus "gleich" = alle aktiven Bausteine gleich gewichtet,
+// und abgewählte Bausteine. Voreinstellung: Privatsektor dominiert (Howell), 25 % Zentralbanken ist eine Annahme.
+const GLI_DEFAULT = { wCb: 0.25, equal: false, off: [] };
+let gliCfg = (() => { try { return { ...GLI_DEFAULT, ...(JSON.parse(localStorage.getItem("gli-cfg")) || {}) }; } catch (e) { return { ...GLI_DEFAULT }; } })();
+const saveGliCfg = () => { try { localStorage.setItem("gli-cfg", JSON.stringify(gliCfg)); } catch (e) { /* ohne Speicher weiter */ } };
+
+function buildGli() {
+  const monthlyLast = id => { const o = {}; (DATA.series[id] || { points: [] }).points.forEach(([d, v]) => { o[d.slice(0, 7)] = v; }); return o; };
+  const parts = GLI_PARTS.map(p => {
+    const m = monthlyLast(p.id);
+    if (p.lvl) { const y = {}; Object.keys(m).forEach(k => { const prev = m[keyOf(miOf(k) - 12)]; if (prev) y[k] = (m[k] / prev - 1) * 100; }); return { ...p, yoy: y }; }
+    return { ...p, yoy: m };
+  }).filter(p => Object.keys(p.yoy).length > 60);
+  const curve = monthlyLast("T10Y2Y");
+  if (!parts.length) { gli = null; return; }
+  let ks = Object.keys(parts[0].yoy);
+  parts.forEach(p => { ks = ks.filter(k => k in p.yoy); });
+  ks.sort();
+  if (ks.length < 60) { gli = null; return; }
+  const rank = vals => vals.map(v => vals.reduce((a, x) => a + (x < v ? 1 : x === v ? 0.5 : 0), 0) / vals.length * 100);
+  parts.forEach(p => { p.rank = rank(ks.map(k => p.yoy[k])); });
+  parts.forEach(p => { p.on = !gliCfg.off.includes(p.id); });
+  if (!parts.some(p => p.on)) parts[0].on = true;                 // mindestens ein Baustein bleibt aktiv
+  const act = parts.filter(p => p.on);
+  const cbP = act.filter(p => p.group === "cb"), prP = act.filter(p => p.group === "private");
+  const avg = (ps, i) => ps.reduce((s, p) => s + p.rank[i], 0) / ps.length;
+  const wCb = cbP.length && prP.length ? gliCfg.wCb : (cbP.length ? 1 : 0);
+  const mixed = gliCfg.equal ? ks.map((_, i) => avg(act, i))
+    : ks.map((_, i) => (cbP.length ? wCb * avg(cbP, i) : 0) + (prP.length ? (1 - wCb) * avg(prP, i) : 0));
+  const idx = rank(mixed);
+  const t0 = miOf(GLI_TROUGH), cyc = i => 50 - GLI_AMPL * Math.cos(2 * Math.PI * (i - t0) / GLI_CYCLE_MONTHS);
+  const first = miOf(ks[0]), lastI = miOf(ks[ks.length - 1]), endI = miOf("2029-06");
+  const cycPts = []; for (let i = first; i <= endI; i++) cycPts.push([keyOf(i) + "-01", +cyc(i).toFixed(2)]);
+  DATA.series.GLI_PROXY = { name: "GLI-Proxy", unit: "Index", points: ks.map((k, i) => [k + "-01", +idx[i].toFixed(1)]) };
+  DATA.series.GLI_CYCLE = { name: "Sinus 65 Monate (Stand 2023: Tief 12/2022)", unit: "Index", points: cycPts, dash: "5 4", projection: true };
+
+  const mean = x => x.reduce((p, q) => p + q, 0) / x.length;
+  const corr = (x, y) => { const mx = mean(x), my = mean(y); let sxy = 0, sxx = 0, syy = 0;
+    x.forEach((v, i) => { sxy += (v - mx) * (y[i] - my); sxx += (v - mx) ** 2; syy += (y[i] - my) ** 2; }); return sxy / Math.sqrt(sxx * syy); };
+  const rSine = corr(idx, ks.map(k => cyc(miOf(k))));
+  const lags = [0, 3, 6, 9, 12].map(L => { const xs = [], ys = [];
+    ks.forEach((k, i) => { const kk = keyOf(miOf(k) + L); if (kk in curve) { xs.push(idx[i]); ys.push(curve[kk]); } });
+    return { L, r: corr(xs, ys), n: xs.length }; });
+  const bestLag = lags.reduce((p, q) => q.r > p.r ? q : p);
+  const nNow = Math.floor((lastI - t0) / GLI_CYCLE_MONTHS), peak = n => Math.round(t0 + (n + 0.5) * GLI_CYCLE_MONTHS), trough = n => Math.round(t0 + n * GLI_CYCLE_MONTHS);
+  const nextPeak = [peak(nNow), peak(nNow + 1)].find(p => p > lastI), nextTrough = [trough(nNow + 1), trough(nNow + 2)].find(p => p > lastI);
+  const rising = (lastI - t0) % GLI_CYCLE_MONTHS < GLI_CYCLE_MONTHS / 2;
+  const li = ks.length - 1;
+  gli = { rSine, lags, bestLag, now: idx[li], nowDate: ks[li], rising, nextPeak: keyOf(nextPeak), nextTrough: keyOf(nextTrough),
+          parts: parts.map(p => ({ id: p.id, label: p.label, group: p.group, on: p.on, yoy: p.yoy[ks[li]], rank: p.rank[li] })), n: ks.length, first: ks[0],
+          wCb: cbP.length && prP.length ? gliCfg.wCb : (cbP.length ? 1 : 0), equal: gliCfg.equal, nActive: act.length,
+          marks: [{ d: GLI_TROUGH, label: "Tief 12/22" }, { d: keyOf(peak(0)), label: "Hoch ~9/25" }, { d: keyOf(trough(1)), label: "Tief ~5/28 (Sinus 2023)" },
+                  { d: "2027-03", label: "Tief 3/27 (Howell, variabel)", strong: true }, { d: "2027-07", to: "2027-12", label: "Tief 2. Hälfte 2027 (Howell, fest)", strong: true }] };
+}
+
+function renderGli() {
+  const box = document.getElementById("gli"); if (!box || !gli) return;
+  const mon = k => new Date(k + "-01T00:00:00Z").toLocaleDateString("de-DE", { month: "short", year: "numeric", timeZone: "UTC" });
+  const strength = r => { const x = Math.abs(r); return x < 0.2 ? "praktisch kein" : x < 0.4 ? "nur ein schwacher" : x < 0.6 ? "ein mäßiger" : "ein deutlicher"; };
+  const lvl = gli.now < 35 ? "deutlich unter dem Mittel von 50 (schwaches Liquiditäts-Momentum)" : gli.now < 50 ? "unter dem Mittel von 50"
+    : gli.now < 65 ? "über dem Mittel von 50" : "deutlich über dem Mittel von 50 (starkes Liquiditäts-Momentum)";
+  const l9 = gli.lags.find(l => l.L === 9);
+  box.innerHTML = `
+    <div class="chart-head"><span class="chart-title">Analyse: „The Global Liquidity Cycle" (Michael Howell, Capital Wars, 26.05.2023)</span></div>
+    <div class="cols">
+      <div>
+        <h3>Kernaussagen des Artikels</h3>
+        <ul class="bul">
+          <li><b>Definition:</b> Global Liquidity ist ein Finanzierungsvolumen von rund 170 Bio. US-$ in etwa 80 Volkswirtschaften. Gemessen wird es auf der Aktivseite der Privatsektor-Bilanzen: kurzfristige Verbindlichkeiten von Banken und Schattenbanken plus Cashflows von Haushalten und Unternehmen. Es beginnt dort, wo Geldmengen wie M1 enden.</li>
+          <li><b>Bruttokonzept:</b> Mittelherkunft (Ersparnis S + Δ Verbindlichkeiten) entspricht Mittelverwendung (Investition I + Δ Vermögenswerte). Bilanzen können ohne zusätzliche Ersparnis wachsen; steigende Sicherheitenwerte verstärken das („Banking Glut" statt „Savings Glut").</li>
+          <li><b>Index:</b> Der GLI ist auf 0–100 normiert (Mittel 50) und bildet das Momentum ab.</li>
+          <li><b>Zyklus:</b> Ein Sinus von rund 65 Monaten (5–6 Jahre; geschätzt per Fourier-Analyse 1965–2000, danach fortgeschrieben). Tief im Dezember 2022, nächstes Hoch um September 2025.</li>
+          <li><b>Zinskurve:</b> Liquidität läuft der Steigung der US-Zinskurve (10J–2J) etwa 9 Monate voraus. Erklärung: Mehr Liquidität verringert die Nachfrage nach „sicheren" Anleihen, die Terminprämien steigen, die Kurve wird steiler (und umgekehrt).</li>
+        </ul>
+        <p class="note">Nur der frei zugängliche Teil des Artikels wurde ausgewertet; die GLI-Rohdaten sind kostenpflichtig und liegen hier nicht vor.</p>
+      </div>
+      <div>
+        <h3>Unser Proxy aus öffentlichen Daten</h3>
+        <p class="fu-text">Jeder Baustein wird als Veränderung zum Vorjahr in einen Perzentil-Rang (0–100) über ${mon(gli.first)} bis ${mon(gli.nowDate)} umgerechnet. ${gli.equal ? `Alle ${gli.nActive} aktiven Bausteine zählen gleich viel.` : `Gewichtung: Zentralbanken ${num(gli.wCb * 100, 0)} %, Privatsektor ${num((1 - gli.wCb) * 100, 0)} %.`} Anschließend wird der Mittelwert erneut auf 0–100 normiert.</p>
+        <div class="gli-ctl" id="gli-ctl">
+          <div class="presets" role="group" aria-label="Voreinstellungen">
+            <button type="button" data-preset="default" aria-pressed="${!gli.equal && gli.wCb === 0.25}">25 / 75 (Voreinstellung)</button>
+            <button type="button" data-preset="equal" aria-pressed="${gli.equal}">Gleichgewichtet</button>
+            <button type="button" data-preset="cb" aria-pressed="${!gli.equal && gli.wCb === 1}">Nur Zentralbanken</button>
+            <button type="button" data-preset="private" aria-pressed="${!gli.equal && gli.wCb === 0}">Nur Privatsektor</button>
+          </div>
+          <label class="slider">Gewicht Zentralbanken: <b>${num(gliCfg.wCb * 100, 0)} %</b>
+            <input type="range" id="gli-w" min="0" max="100" step="5" value="${Math.round(gliCfg.wCb * 100)}" ${gli.equal ? "disabled" : ""} aria-label="Gewicht der Zentralbanken in Prozent"></label>
+        </div>
+        <div class="tbl"><table>
+          <thead><tr><th>Aktiv</th><th>Baustein</th><th>Gruppe</th><th>YoY</th><th>Rang (0–100)</th></tr></thead>
+          <tbody>${gli.parts.map(p => `<tr class="${p.on ? "" : "off"}"><td><input type="checkbox" data-part="${p.id}" ${p.on ? "checked" : ""} aria-label="${p.label} verwenden"></td><td>${p.label}</td><td>${p.group === "cb" ? "Zentralbank" : "Privatsektor"}</td><td>${sgn(p.yoy)} %</td><td>${num(p.rank, 0)}</td></tr>`).join("")}</tbody>
+        </table></div>
+        <ul class="bul">
+          <li><b>Aktuell (${mon(gli.nowDate)}):</b> ${num(gli.now, 0)} von 100, ${lvl}.</li>
+          <li><b>Sinus laut Artikel (Stand 2023):</b> Wir befinden uns in der <b>${gli.rising ? "Aufwärts" : "Abwärts"}phase</b>; nächstes Hoch ${mon(gli.nextHigh || gli.nextPeak)}, nächstes Tief ${mon(gli.nextTrough)} (rechnerisch, gestrichelt). Howell datiert das nächste Tief inzwischen früher: März 2027 (variabler Zyklus) bzw. 2. Hälfte 2027 (fester Zyklus).</li>
+          <li><b>Passt der Sinus zu den Daten?</b> Korrelation Proxy zu Sinus r = ${num(gli.rSine, 2)} (${strength(gli.rSine)} Gleichlauf). ${Math.abs(gli.rSine) < 0.3 ? "Der 65-Monats-Rhythmus ist im Proxy nicht klar erkennbar." : "Der Rhythmus ist im Proxy teilweise erkennbar, aber nicht streng."}</li>
+          <li><b>Vorlauf zur Zinskurve 10J–2J:</b> Höchste Korrelation bei ${gli.bestLag.L} Monaten Vorlauf (r = ${num(gli.bestLag.r, 2)}); bei 9 Monaten r = ${num(l9.r, 2)}. ${gli.bestLag.L < 9 ? "Der im Artikel genannte Vorlauf von 9 Monaten zeigt sich im Proxy nicht als Maximum." : ""}</li>
+        </ul>
+        <p class="note">Näherung, keine Replikation: Howells GLI umfasst rund 80 Länder inkl. China und Schattenbanken; hier nur Zentralbanken (Fed, EZB, BoJ, BoC, SNB; BoE und PBoC fehlen mangels freier Daten), G4-M2, US-Bankbilanzen und Euroraum-Kredite. Die Gewichte sind eine Annahme und oben einstellbar (Voreinstellung 25 % / 75 %). Der Zyklus-Sinus ist eine rechnerische Fortschreibung aus dem Artikel mit frei gewählter Amplitude, keine Prognose und keine Anlageberatung.</p>
+      </div>
+    </div>
+    <div class="cols upd">
+      <div>
+        <h3>Howell-Update (Beitrag vom 06.12.2026)</h3>
+        <ul class="bul">
+          <li><b>Lage:</b> Global Liquidity rund 196,8 Bio. US-$ (Plateau am Rekordhoch), aber die zugrunde liegende Dynamik schwächelt (Shadow Monetary Base sinkt, EZB/BoJ straffen, starker Dollar). Marktphase: „Turbulence".</li>
+          <li><b>Zyklus:</b> Momentum vor etwa einem Jahr am Hoch, 2026 verhalten. Fester 65-Monats-Zyklus (erklärt ~30 %): Tief 2. Hälfte 2027. Variabler Zyklus (4–7 Jahre, an die Schuldenlaufzeit gekoppelt, erklärt ~50 %): Tief März 2027, ausdrücklich keine feste Prognose.</li>
+          <li><b>Frühsignale:</b> SOFR-Spreads am US-Repo-Markt nahe Stress, Fed stützt über Standing Repo Facility und Reserve Management Purchases, Fed-Nowcast seit November leicht positiv, PBoC flach. Flachere 10J–5J-Kurve deutet auf schwächeres Wachstum 2027.</li>
+          <li><b>Märkte:</b> Bitcoin hängt an der Fed-Liquidität, Gold an der PBoC-Liquidität (6-Wochen-Veränderungen, 2–10 Wochen Vorlauf). Dollar von 109 auf 117; Howell unterscheidet „Boom-Dollar" und „Krisen-Dollar".</li>
+          <li><b>Haltung:</b> defensiv bis eine Liquiditätswende sichtbar ist; Wende frühestens ab 1. Hälfte 2027 erwartet. Bitcoin kurzfristig vorsichtig, langfristig positiv.</li>
+        </ul>
+        <p class="note">Zusammenfassung der frei lesbaren Teile (Capital Wars, Michael Howell); Aussagen sind seine, nicht von uns geprüft. Die Bezahl-Beiträge waren nur im Anfang einsehbar.</p>
+      </div>
+      <div>
+        <h3>Eigener Test: Liquidität läuft Bitcoin voraus?</h3>
+        ${btcTestHtml()}
+      </div>
+    </div>`;
+}
+
+// ---- Abgeleitete Reihen und Bitcoin-Test ----
+function buildDerived() {
+  const s5 = DATA.series.DGS5, s10 = DATA.series.DGS10;
+  if (s5 && s10) {
+    const m5 = {}; s5.points.forEach(([d, v]) => { m5[d] = v; });
+    DATA.series.YC_10_5 = { name: "Zinskurve 10J–5J", unit: "pp", points: s10.points.filter(([d]) => d in m5).map(([d, v]) => [d, +(v - m5[d]).toFixed(3)]) };
+  }
+}
+
+const addWeeks = (iso, w) => { const d = new Date(iso + "T00:00:00Z"); d.setUTCDate(d.getUTCDate() + 7 * w); return d.toISOString().slice(0, 10); };
+const asOfFn = pts => { const ds = pts.map(p => p[0]); return d => { let lo = 0, hi = ds.length - 1, ans = -1;
+  while (lo <= hi) { const m = (lo + hi) >> 1; if (ds[m] <= d) { ans = m; lo = m + 1; } else hi = m - 1; } return ans >= 0 ? pts[ans][1] : null; }; };
+const pearson = (x, y) => { const n = x.length, mx = x.reduce((a, b) => a + b, 0) / n, my = y.reduce((a, b) => a + b, 0) / n; let sxy = 0, sxx = 0, syy = 0;
+  x.forEach((v, i) => { sxy += (v - mx) * (y[i] - my); sxx += (v - mx) ** 2; syy += (y[i] - my) ** 2; }); return sxy / Math.sqrt(sxx * syy); };
+
+// Howell: 6-Wochen-Log-Änderung der Liquidität gegen die 6-Wochen-Log-Änderung von Bitcoin L Wochen später (Mittwochs-Raster, ab 2015)
+function btcLeadTest(liqId, leads = [2, 4, 6, 8, 10]) {
+  const liq = DATA.series[liqId], btc = DATA.series.CBBTCUSD; if (!liq || !btc) return null;
+  const L = asOfFn(liq.points), B = asOfFn(btc.points), lastBtc = btc.points[btc.points.length - 1][0];
+  const weeks = liq.points.map(p => p[0]).filter(d => d >= "2015-01-01");
+  return leads.map(lead => {
+    const xs = [], ys = [];
+    weeks.forEach(w => {
+      const t = addWeeks(w, lead); if (t > lastBtc) return;
+      const l0 = L(addWeeks(w, -6)), l1 = L(w), b0 = B(addWeeks(t, -6)), b1 = B(t);
+      if (l0 && l1 && b0 && b1) { xs.push(Math.log(l1 / l0)); ys.push(Math.log(b1 / b0)); }
+    });
+    return { lead, r: xs.length > 50 ? pearson(xs, ys) : null, n: xs.length };
+  });
+}
+
+function btcTestHtml() {
+  const rows = [["Fed netto", "LIQ_FED"], ["Fed + EZB + BoJ", "LIQ_TOTAL"]].map(([n, id]) => [n, btcLeadTest(id)]).filter(r => r[1]);
+  if (!rows.length) return '<p class="note">Bitcoin- oder Liquiditätsdaten fehlen.</p>';
+  const all = rows.flatMap(r => r[1]).filter(x => x.r != null), best = all.reduce((a, b) => b.r > a.r ? b : a);
+  const lead = rows[0][1].map(x => x.lead);
+  return `<div class="tbl"><table><thead><tr><th>Liquidität</th>${lead.map(l => `<th>${l} Wo.</th>`).join("")}</tr></thead>
+    <tbody>${rows.map(([n, r]) => `<tr><td>${n}</td>${r.map(x => `<td>${x.r == null ? "–" : num(x.r, 2)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>
+    <p class="fu-text">Korrelation (r) der 6-Wochen-Log-Änderung der Liquidität mit der von Bitcoin, die angegebene Zahl Wochen später (wöchentlich, ab 2015, n ≈ ${best.n}). ${all.every(x => x.r > 0) ? "Alle Werte sind positiv, die Liquidität läuft Bitcoin also im Vorzeichen wie von Howell beschrieben voraus" : "Die Vorzeichen sind nicht einheitlich"}; der Zusammenhang ist <b>${best.r < 0.3 ? "schwach" : best.r < 0.5 ? "mäßig" : "deutlich"}</b> (höchster Wert r = ${num(best.r, 2)} bei ${best.lead} Wochen).</p>
+    <p class="note">Einfache Korrelation, keine Kausalität. Howells Signifikanztests (inkl. Rückrichtung, Gold/PBoC) sind damit nicht nachgebaut; für Gold und PBoC fehlen freie Reihen.</p>`;
+}
+
+function refreshGli(full = true) {
+  saveGliCfg(); buildGli(); if (full) renderGli();
+  PANELS.forEach((p, pi) => p.charts.forEach((c, ci) => { if (c.marks === "gli") {
+    const from = fromDate(rangeMonths && c.minMonths ? Math.max(rangeMonths, c.minMonths) : rangeMonths);
+    const host = document.getElementById(`plot-${pi}-${ci}`);
+    drawChart(host, c, from);
+    const head = host.closest(".card").querySelector(".chart-last"); if (head) head.textContent = c.fmt(last(DATA.series.GLI_PROXY)[1]);
+  } }));
+}
+
+document.addEventListener("click", e => {
+  const b = e.target.closest("#gli-ctl [data-preset]"); if (!b || !DATA) return;
+  const pr = b.dataset.preset;
+  if (pr === "equal") gliCfg.equal = true; else { gliCfg.equal = false; gliCfg.wCb = pr === "default" ? 0.25 : pr === "cb" ? 1 : 0; }
+  if (pr === "default") gliCfg.off = [];
+  refreshGli();
+});
+document.addEventListener("input", e => {
+  if (e.target.id === "gli-w" && DATA) {   // beim Ziehen nur Chart und Beschriftung aktualisieren, damit der Regler bedienbar bleibt
+    gliCfg.wCb = +e.target.value / 100; gliCfg.equal = false;
+    const lbl = e.target.closest("label").querySelector("b"); if (lbl) lbl.textContent = num(gliCfg.wCb * 100, 0) + " %";
+    refreshGli(false);
+  }
+});
+document.addEventListener("change", e => { if (e.target.id === "gli-w" && DATA) refreshGli(true); });
+document.addEventListener("change", e => {
+  const id = e.target.dataset && e.target.dataset.part; if (!id || !DATA) return;
+  gliCfg.off = e.target.checked ? gliCfg.off.filter(x => x !== id) : [...new Set([...gliCfg.off, id])];
+  refreshGli();
+});
+
+const stamp = (msg, err) => {
+  const el = document.getElementById("updated");
+  el.className = "sub" + (err ? " err" : "");
+  el.textContent = msg;
+};
+
+async function loadData(manual) {
+  const btn = document.getElementById("refresh");
+  btn.disabled = true; btn.textContent = "↻ Lade …";
+  try {
+    const r = await fetch("data/us.json?ts=" + Date.now(), { cache: "no-store" });
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    const d = await r.json();
+    try {
+      const lr = await fetch("data/liq.json?ts=" + Date.now(), { cache: "no-store" });
+      if (lr.ok) { const l = await lr.json(); Object.assign(d.series, l.series); d.liqUpdated = l.updated; }
+    } catch (e) { /* Liquiditätsdaten optional */ }
+    try {
+      const gr = await fetch("data/gli.json?ts=" + Date.now(), { cache: "no-store" });
+      if (gr.ok) { const g = await gr.json(); Object.assign(d.series, g.series); }
+    } catch (e) { /* GLI-Bausteine optional */ }
+    const changed = !DATA || d.updated !== DATA.updated;
+    DATA = d;
+    if (changed || !manual) { computeRecessions(); fedUsd = analyseFedUsd(); buildDerived(); buildGli(); renderSignals(); renderFazit(); buildLayout(); renderFedUsd(); renderGli(); drawCharts(); }
+    stamp("Datenstand: " + new Date(d.updated).toLocaleString("de-DE") + " · Quelle FRED" +
+      (manual ? (changed ? " · aktualisiert" : " · bereits aktuell") : ""));
+  } catch (e) {
+    stamp("Aktualisierung fehlgeschlagen (" + e.message + "). Es werden die zuletzt geladenen Daten angezeigt." +
+      (DATA ? "" : " Seite über einen Webserver öffnen: python3 -m http.server"), true);
+  } finally {
+    btn.disabled = false; btn.textContent = "↻ Aktualisieren";
+  }
+}
+
+buildRanges();
+document.getElementById("refresh").addEventListener("click", () => loadData(true));
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => DATA && drawCharts());
+loadData(false);
+</script>
+</body>
+</html>
