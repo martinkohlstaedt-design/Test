@@ -1276,3 +1276,21 @@ Live-Orders: Derisk-Stufen haben APE von 6458 auf 881 Coins reduziert, bevor der
 
 Fazit: Halber Einsatz für 145 senkt den Drawdown in w3/h2/rec, kostet 2–15 % Gewinn; in Fenstern ohne große 145-Verlierer (h1, val) kostet er nur Gewinn. Risiko-Kompromiss, kein Gratis-Gewinn.
 Paket: `deploy/nfi_v23m65h145_update.py` (Klasse `NFI_KF_V23M65H145` = v23M, Signal 65 aus, 145-Einsatz ×0,5). Live eingespielt am 06.12.2026 12:15 UTC (`docker compose up -d`; `restart` liest geänderte Compose-Datei nicht neu).
+
+## Runde N7 (08.12.2026): Coin-Auswahl (liquidere Listen)
+
+Basis: `NFI_N65_H145` (v18.0.241, Signal 65 aus, 145 mit halbem Einsatz), aufgezinst. Listen nach Median-Tagesvolumen (90 Tage, USD):
+A = 32 Coins ab 1,0 Mio, B = 46 Coins ab 0,4 Mio, C = 72 Coins (86 ohne die 14 Coins der Zone 0,15-0,4 Mio, u. a. APE, OP, JUP, XPL, GALA, SHIB, ETC, PYTH, RAY, RUNE, ASTER, APT, KAVA, 1INCH).
+Vorab-Statistik (638 Trades, 7 Fenster): 32 Coins ab 1,0 Mio liefern 86 % des Gewinns; die Zone 0,15-0,4 Mio (12 Coins) liegt bei -2 % Gewinn mit 8 von 19 grossen Verlierern.
+
+| Fenster | alle 86 (Gewinn USD / DD) | A | B | C |
+|---|---|---|---|---|
+| h1 | 91.280 / 10,7 % | -31 % / 10,7 | -19 % / 10,7 | ±0 % / 10,7 |
+| w3 | 165.931 / 6,2 % | -15 % / 0 | +5 % / 3,2 | +18 % / 3,3 |
+| h2 | 26.052 / 4,8 % | -15 % / 0 | -18 % / 0 | -11 % / 2,3 |
+| rec | 15.769 / 4,2 % | -54 % / 15,5 | -47 % / 23,3 | -25 % / 15,5 |
+| val | 5.197 / 6,4 % | +8 % / 0 | +16 % / 0 | ±0 % / 6,4 |
+
+Fazit: Eine kuerzere, liquidere Liste verbessert das Ergebnis nicht verlaesslich. In rec (juengster Markt) ist jede Teilliste deutlich schlechter und der Drawdown hoeher; Gewinne verteilen sich auf mehr Coins. Die Liste C (nur Problem-Zone raus) ist die einzige brauchbare Variante, gewinnt aber nur in w3. Empfehlung: bei 86 Coins bleiben; Risiko ueber Einsatz/Hebel steuern (Runde N8).
+
+Hinweis zum Drawdown: Das Fenster rec endet am 06.12. und enthaelt die STRK-Verluste vom 07./08.12. nicht. Lauf 28.10.-09.12. (Live-Setup): Drawdown 19,8 %.
