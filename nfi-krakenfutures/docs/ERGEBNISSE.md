@@ -1309,3 +1309,14 @@ Backtests (86 Coins, aufgezinst, 10.000 USD Start; Gewinn % / Drawdown %):
 Entscheidung des Nutzers: auf v18.1.16 mit Basisvariante wechseln. Live eingespielt am 08.12.2026 20:07 UTC (`deploy/nfi_v1116_update.py`, Klasse `NFI_KF_V23M65`, `docker compose up -d`); Heartbeat `strategy_version: v18.1.16` bestaetigt 20:12 UTC. Offener STRK-Trade 42 (4x, −49 % Marge, Liquidation 0,0430) blieb erhalten.
 
 Hebel- und Coin-Tests (Runde N11) laufen; erstes Fenster 28.10.–09.12.: Hebel 3x +14,5/14,3, 2x +8,4/15,1, gestaffelt +15,3/14,2, Liste C +42,2/11,7, 3x+Liste C +40,0/12,0 (Basis +16,6/13,9).
+
+## Runde N11-N13 (08.12.2026): Realitaets-Check, NFI-Empfehlung (3x, 8 Slots, 80 Pairs)
+
+**Realitaets-Check Live gegen Backtest (33 gematchte Live-Trades 28.10.-08.12., v18.0.241, Marge-% je Trade, Summe):** Live +43, Backtest 5 min +216, Backtest 1 min (`--timeframe-detail 1m`) +123. Einstiege stimmen minutengenau (31/36 bzw. 33/36 Trades gefunden); die Lücke kommt aus den Ausstiegen: NFI prueft `custom_exit` live alle paar Sekunden, im Backtest nur je Kerze. Drawdown 1m-Backtest 29,8 % statt 19,4 % im 5m-Backtest -> 5m-Backtests unterschaetzen Risiko und ueberzeichnen Gewinne. Aussagen aus 5m-Hebel-/Slot-Vergleichen sind unsicher.
+
+**NFI-Empfehlung (README/Strategie-Kopf):** Hebel 3x (Standard `futures_mode_leverage = 3.0`), 6-12 offene Trades mit `stake_amount: unlimited`, 40-80 Pairs, 5m-Zeitrahmen, `use_exit_signal`/`ignore_roi_if_entry_signal` nicht ueberschreiben. Unsere 4x-Hebel waren eine eigene Anpassung.
+
+**1m-Detail Backtest v18.1.16, Fenster 28.10.-09.12.:** 4x/5 Slots +32,1 % / 13,3 % DD; 3x/5 Slots +32,4 % / 13,4 %; 3x/6 Slots +36,1 % / 13,1 %; 3x/10 Slots +24,2 % / 9,0 %. (rec und weitere Fenster stehen aus.)
+Machbarkeit 8 Slots: Kraken-Schrittweite im Median 0,12 USD, max. 7,5 USD (ZEC); NFI-Minimum 5 USD Nominal; kleinste Nachkauf-Order bei 450 USD Konto ca. 7,6 USD; Kleinstorders (HBAR 3,6 USD Marge) liefen schon.
+
+**Live eingespielt am 08.12.2026 21:33 UTC** (`deploy/nfi_empfehlung_update.py`): Klasse `NFI_KF_V23M65L3` (Hebel max. 3x), `max_open_trades` 8, Pair-Liste 86 -> 80 (entfernt KAVA, 1INCH, LUNA2, LPT, XPL, JASMY). Offener STRK-Trade 42 (4x) blieb erhalten.
