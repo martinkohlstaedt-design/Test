@@ -1320,3 +1320,5 @@ Hebel- und Coin-Tests (Runde N11) laufen; erstes Fenster 28.10.–09.12.: Hebel 
 Machbarkeit 8 Slots: Kraken-Schrittweite im Median 0,12 USD, max. 7,5 USD (ZEC); NFI-Minimum 5 USD Nominal; kleinste Nachkauf-Order bei 450 USD Konto ca. 7,6 USD; Kleinstorders (HBAR 3,6 USD Marge) liefen schon.
 
 **Live eingespielt am 08.12.2026 21:33 UTC** (`deploy/nfi_empfehlung_update.py`): Klasse `NFI_KF_V23M65L3` (Hebel max. 3x), `max_open_trades` 8, Pair-Liste 86 -> 80 (entfernt KAVA, 1INCH, LUNA2, LPT, XPL, JASMY). Offener STRK-Trade 42 (4x) blieb erhalten.
+
+**Nachtrag N13 (1m-Detail, v18.1.16, rec Aug.-Dez. 2026):** 4x/5 Slots +140 % / 16,0 % DD; 3x/5 Slots +126 % / 16,0 %; 3x/6 Slots +127 % / 12,6 %; 3x/10 Slots +80 % / 5,6 %. Mehr Slots senken den Drawdown deutlich und kosten Gewinn; 4x -> 3x kostet ca. 10 % Gewinn bei gleichem Drawdown.
