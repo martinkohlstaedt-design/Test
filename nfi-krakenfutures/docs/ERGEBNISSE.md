@@ -1294,3 +1294,18 @@ Vorab-Statistik (638 Trades, 7 Fenster): 32 Coins ab 1,0 Mio liefern 86 % des Ge
 Fazit: Eine kuerzere, liquidere Liste verbessert das Ergebnis nicht verlaesslich. In rec (juengster Markt) ist jede Teilliste deutlich schlechter und der Drawdown hoeher; Gewinne verteilen sich auf mehr Coins. Die Liste C (nur Problem-Zone raus) ist die einzige brauchbare Variante, gewinnt aber nur in w3. Empfehlung: bei 86 Coins bleiben; Risiko ueber Einsatz/Hebel steuern (Runde N8).
 
 Hinweis zum Drawdown: Das Fenster rec endet am 06.12. und enthaelt die STRK-Verluste vom 07./08.12. nicht. Lauf 28.10.-09.12. (Live-Setup): Drawdown 19,8 %.
+
+## Runde N9/N10 (08.12.2026): Wechsel auf NFI v18.1.16
+
+Upstream v18.1.16 (Commit 4161a6f, SHA-256 ef2ef00b…): Grind-Derisk −0,22 → −0,30, Derisk-Modus "oldest", flache Grind-Einsaetze, neuer Gesamt-Stop fuer Grind-Trades (Faktor 2,4), keine neuen Einstiegssignale.
+Backtests (86 Coins, aufgezinst, 10.000 USD Start; Gewinn % / Drawdown %):
+
+| Fenster | v18.0.241 (H145) | v18.1.16 Basis (65 aus, 173 an) | + 145 halb | + 145 halb, 173 aus |
+|---|---|---|---|---|
+| 28.10.–09.12.2026 | +3,7 / 19,8 | **+16,6 / 13,9** | +9,0 / 14,7 | +6,8 / 15,0 |
+| rec (Aug.–Dez. 2026) | +158 / 4,2 | **+173 / 7,8** | +148 / 7,8 | +93 / 7,8 |
+| h2 (Mär.–Okt. 2026) | +261 / 4,8 | +227 / 13,3 | offen | offen |
+
+Entscheidung des Nutzers: auf v18.1.16 mit Basisvariante wechseln. Live eingespielt am 08.12.2026 20:07 UTC (`deploy/nfi_v1116_update.py`, Klasse `NFI_KF_V23M65`, `docker compose up -d`); Heartbeat `strategy_version: v18.1.16` bestaetigt 20:12 UTC. Offener STRK-Trade 42 (4x, −49 % Marge, Liquidation 0,0430) blieb erhalten.
+
+Hebel- und Coin-Tests (Runde N11) laufen; erstes Fenster 28.10.–09.12.: Hebel 3x +14,5/14,3, 2x +8,4/15,1, gestaffelt +15,3/14,2, Liste C +42,2/11,7, 3x+Liste C +40,0/12,0 (Basis +16,6/13,9).
