@@ -1340,3 +1340,16 @@ Paket `deploy/nfi_toplist_update.py` (Klasse `NFI_KF_V23M65L3N`, 56 Coins).
 - 09:02 UTC: `deploy/nfi_autoupdate.py --setup` (max_open_trades 8 -> 6, NFI-Kraken-Blacklist 71 Eintraege, Cron taeglich 05:17: Update hoechstens 1x pro Woche, nur ohne offene Trades, mit Wegwerf-Container-Test, Heartbeat-Pruefung und Rueckweg; kein Telegram).
 - 09:05 UTC: `deploy/nfi_toplist_update.py` -> Klasse `NFI_KF_V23M65L3N` (NFI-Top-Coin-Liste fuer Signale 141-145), 56 Coins. Log bestaetigt `Using resolved strategy NFI_KF_V23M65L3N`, `max_open_trades: 6`.
 - Aktuelle Live-Konfiguration: NFI v18.1.16, Signal 65 aus, Hebel max. 3x, 6 Slots, 56 Coins, NFI-Blacklist.
+
+## Screening einfacher Trend-Strategien (12.12.2026, `tools/ScreenStrategies.py`)
+
+Tageskerzen, nur Long, ohne Hebel, 32 liquide Kraken-Futures-Coins, 8 Slots, `stake_amount: unlimited`, 10.000 USD Start. Gewinn % / Drawdown %:
+
+| Strategie | 2023 (ab 01.03.) | 2024 | 2025 | 2026 (bis 09.12.) | gesamt 03/2023-12/2026 |
+|---|---|---|---|---|---|
+| Donchian 55/20 | +40 / 11 | +64 / 11 | +64 / 19 | +0,7 / 21 | +223 / 19,5 (97 Trades) |
+| Kurs > SMA100 | +51 / 25 | +58 / 19 | +75 / 30 | −9,7 / 38 | +262 / 31,5 (292 Trades) |
+| Kurs > SMA200 | +39 / 26 | +102 / 19 | +6 / 58 | −38,6 / 43 | +46 / 36,8 (243 Trades) |
+| Kaufen und Halten (Durchschnitt der Coins) | +29 | +72 | −23 | −31 | |
+
+Vorbehalt: Ueberlebens-Verzerrung (nur heute gelistete Coins), vier Jahre, keine Spreads/Funding-Effekte im Live-Sinn. Nur als Gegenprobe zu NFI/NASMAO gedacht; Pruefung nur per Dry-Run.
