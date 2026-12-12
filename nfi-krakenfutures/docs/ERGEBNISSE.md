@@ -1322,3 +1322,15 @@ Machbarkeit 8 Slots: Kraken-Schrittweite im Median 0,12 USD, max. 7,5 USD (ZEC);
 **Live eingespielt am 08.12.2026 21:33 UTC** (`deploy/nfi_empfehlung_update.py`): Klasse `NFI_KF_V23M65L3` (Hebel max. 3x), `max_open_trades` 8, Pair-Liste 86 -> 80 (entfernt KAVA, 1INCH, LUNA2, LPT, XPL, JASMY). Offener STRK-Trade 42 (4x) blieb erhalten.
 
 **Nachtrag N13 (1m-Detail, v18.1.16, rec Aug.-Dez. 2026):** 4x/5 Slots +140 % / 16,0 % DD; 3x/5 Slots +126 % / 16,0 %; 3x/6 Slots +127 % / 12,6 %; 3x/10 Slots +80 % / 5,6 %. Mehr Slots senken den Drawdown deutlich und kosten Gewinn; 4x -> 3x kostet ca. 10 % Gewinn bei gleichem Drawdown.
+
+## Runde N15/N16 (12.12.2026): Coin-Liste nach NFI (1m-Detail-Backtest, Gewinn % bei 10.000 USD Start / Drawdown)
+
+| Variante | 28.10.-09.12.2026 | rec (Aug.-Dez. 2026) |
+|---|---|---|
+| ALT: v18.0.241, 4x, 5 Slots, 86 Coins, erweiterte Top-Liste | 45 Trades, +10,0 % / 29,1 % | 79 Trades, +77,8 % / 32,8 % |
+| NEU: v18.1.16, 3x, 8 Slots, 75 Coins, erweiterte Top-Liste | 47 Trades, +28,7 % / 10,5 % | 122 Trades, +109,5 % / 8,5 % |
+| NEU nach NFI: 75 Coins, Signale 141-145 nur auf NFIs 54 Top-Coins | 40 Trades, +28,3 % / 3,5 % | 111 Trades, +91,4 % / 8,5 % |
+| NEU nach NFI: 56 Coins (in mind. einer NFI-Liste, ohne NFI-Blacklist), Top-Liste NFI | 36 Trades, +30,0 % / 2,6 % | 98 Trades, +83,3 % / 5,7 % |
+
+Vorbehalt: 1m-Backtests ueberschaetzen Gewinne (Faktor ca. 2-3 gegenueber Live) und unterschaetzen den Drawdown; zwei Fenster. NFI-Coin-Quellen: README (40-80 Pairs), `configs/pairlist-static-kraken-spot-usd.json` (71), `configs/blacklist-kraken.json` (u. a. CHZ, FET, FLOW, STX, TRUMP), `top_coins_mode_coins` (54).
+Paket `deploy/nfi_toplist_update.py` (Klasse `NFI_KF_V23M65L3N`, 56 Coins).
