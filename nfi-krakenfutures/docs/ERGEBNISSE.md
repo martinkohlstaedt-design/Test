@@ -1334,3 +1334,9 @@ Machbarkeit 8 Slots: Kraken-Schrittweite im Median 0,12 USD, max. 7,5 USD (ZEC);
 
 Vorbehalt: 1m-Backtests ueberschaetzen Gewinne (Faktor ca. 2-3 gegenueber Live) und unterschaetzen den Drawdown; zwei Fenster. NFI-Coin-Quellen: README (40-80 Pairs), `configs/pairlist-static-kraken-spot-usd.json` (71), `configs/blacklist-kraken.json` (u. a. CHZ, FET, FLOW, STX, TRUMP), `top_coins_mode_coins` (54).
 Paket `deploy/nfi_toplist_update.py` (Klasse `NFI_KF_V23M65L3N`, 56 Coins).
+
+## Live-Stand 12.12.2026
+
+- 09:02 UTC: `deploy/nfi_autoupdate.py --setup` (max_open_trades 8 -> 6, NFI-Kraken-Blacklist 71 Eintraege, Cron taeglich 05:17: Update hoechstens 1x pro Woche, nur ohne offene Trades, mit Wegwerf-Container-Test, Heartbeat-Pruefung und Rueckweg; kein Telegram).
+- 09:05 UTC: `deploy/nfi_toplist_update.py` -> Klasse `NFI_KF_V23M65L3N` (NFI-Top-Coin-Liste fuer Signale 141-145), 56 Coins. Log bestaetigt `Using resolved strategy NFI_KF_V23M65L3N`, `max_open_trades: 6`.
+- Aktuelle Live-Konfiguration: NFI v18.1.16, Signal 65 aus, Hebel max. 3x, 6 Slots, 56 Coins, NFI-Blacklist.
